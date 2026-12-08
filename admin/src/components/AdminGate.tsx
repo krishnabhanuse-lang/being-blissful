@@ -20,14 +20,25 @@ const NAV: { group: string; items: [string, string][] }[] = [
 export default function AdminGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>("loading");
   const [name, setName] = useState("");
+  const [why, setWhy] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const path = usePathname();
 
   const check = useCallback(async () => {
     const { data } = await supabase().auth.getSession();
     if (!data.session) return setState("signedOut");
+    const u = data.session.user;
+    const who = `Signed in as ${u.email || u.phone || "unknown"} (user id ${u.id})`;
     const { data: rows, error } = await supabase().rpc("get_my_profile");
-    if (error || !rows?.length) return setState("notAdmin");
+    if (error) {
+      setWhy(`${who}. The database said: ${errorMessage(error)}. If it says the function does not exist, run ALL_IN_ONE_SETUP.sql in Supabase.`);
+      return setState("notAdmin");
+    }
+    if (!rows?.length) {
+      setWhy(`${who}. No profile row exists for this account. Run the admin SQL from ADMIN-DEPLOY.md (it creates the profile too).`);
+      return setState("notAdmin");
+    }
+    setWhy(`${who}. This account is not in admin_users yet.`);
     setName(rows[0].full_name || rows[0].phone || "Admin");
     setState(rows[0].is_admin ? "ready" : "notAdmin");
   }, []);
@@ -49,7 +60,8 @@ export default function AdminGate({ children }: { children: ReactNode }) {
       <main className="center">
         <div className="card narrow">
           <h2>No admin access</h2>
-          <p className="muted">You are signed in, but this number is not an administrator yet. The owner can add it in Supabase → SQL Editor (see ADMIN-DEPLOY.md), then reload this page.</p>
+          <p className="muted">You are signed in, but this account is not an administrator yet. The owner can add it in Supabase → SQL Editor (see ADMIN-DEPLOY.md), then reload this page.</p>
+          {why && <p className="warn" style={{ wordBreak: "break-word" }}>{why}</p>}
           <button className="btn" onClick={() => location.reload()}>Reload</button>
           <button className="btn ghost" onClick={signOut}>Log out</button>
         </div>
