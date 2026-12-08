@@ -95,6 +95,18 @@ function Login() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"email" | "phone">("email");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  async function emailLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (error) setError(errorMessage(error));
+  }
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -123,7 +135,19 @@ function Login() {
       <div className="card narrow">
         <div className="logo">BB</div>
         <h2>Admin sign in</h2>
-        {!sentTo ? (
+        <div className="tabs">
+          <button type="button" className={`tab ${mode === "email" ? "active" : ""}`} onClick={() => { setMode("email"); setError(null); }}>Email</button>
+          <button type="button" className={`tab ${mode === "phone" ? "active" : ""}`} onClick={() => { setMode("phone"); setError(null); }}>Mobile OTP</button>
+        </div>
+        {mode === "email" ? (
+          <form onSubmit={emailLogin}>
+            <label>Email</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
+            <label>Password</label>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            <button className="btn" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+          </form>
+        ) : !sentTo ? (
           <form onSubmit={send}>
             <label>Mobile number</label>
             <div className="phone">

@@ -11,6 +11,18 @@ Supabase → **SQL Editor** → New query → paste **`supabase/UPDATE_2026-12-0
 
 ## 2. Make yourself an admin (once)
 
+### Email login (no SMS needed)
+1. Supabase → **Authentication → Users → Add user → Create new user**: enter your email and a strong password,
+   and tick **Auto Confirm User**.
+2. SQL Editor:
+```sql
+insert into public.admin_users (user_id, role)
+select id, 'super_admin' from public.profiles where email = 'you@example.com';
+```
+3. On the admin site, choose **Email** and sign in.
+
+### Or mobile OTP (needs an SMS provider, or a Supabase test number)
+
 1. Sign in to the **app** once with your mobile number, so your account exists.
 2. In the SQL Editor run, with your own number:
 
