@@ -9,8 +9,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      # Public values (safe in source). Repository secrets with the same names override them.
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://ujyondouaelrvvtiensf.supabase.co' }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_L4LEC7YPGJP5TDu_gWUcIQ__hBbxXUD' }}
     defaults:
       run:
         working-directory: app
@@ -32,7 +33,7 @@ jobs:
       - run: flutter build apk --release -t lib/main_demo.dart
       - run: mv build/app/outputs/flutter-apk/app-release.apk build/being-blissful-demo.apk
 
-      # Real APK, only when Supabase settings exist as repository secrets
+      # Real APK connected to Supabase
       - name: Build connected APK
         if: ${{ env.SUPABASE_URL != '' }}
         run: |
