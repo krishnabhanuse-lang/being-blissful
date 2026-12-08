@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+**/google-services.json
+**/key.properties
+*.jks
+*.keystore
+# Flutter
+app/.dart_tool/
+app/build/
+app/.flutter-plugins*
+app/android/.gradle/
+app/android/local.properties
+# Node
+admin/node_modules/
+admin/.next/
+# Supabase
+supabase/.temp/
+supabase/.branches/
+.DS_Store
