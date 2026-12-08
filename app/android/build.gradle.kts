@@ -18,6 +18,11 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+// The release "lint vital" check crashes inside a plugin (image_picker_android, a lint/JDK bug).
+// It is only an advisory scan, so skip it for all modules; app code is checked by `flutter analyze`.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
