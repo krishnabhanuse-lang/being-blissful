@@ -151,7 +151,7 @@ export default function PurchaseQueue() {
       )}
       {proofUrl && (
         <div className="modal" onClick={() => setProofUrl(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          { }
           <img src={proofUrl} alt="Payment proof" />
           <p className="muted">Click anywhere to close · link expires in 5 minutes</p>
         </div>

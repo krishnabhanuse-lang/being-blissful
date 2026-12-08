@@ -1,13 +1,15 @@
-# BEING BLISSFUL™ Admin (Next.js)
+# BEING BLISSFUL™ Admin (Next.js, static export)
 
-Current scope (Phase 6): admin sign-in with +91 OTP and the **payment verification** queue
-(view proof, approve → student is enrolled and notified, reject with a reason).
-The full dashboard (students, courses, community, workshops, reports…) arrives in Phase 10.
+Full admin panel: dashboard, students + CSV import, enrollments, courses → modules → topics → lessons (Vimeo),
+PDF resources, payment verification, community / messages / reports moderation, workshops + attendance,
+announcements, notifications and progress reports.
 
 ```bash
-cp .env.example .env.local   # fill in your Supabase URL and publishable key
 npm install
-npm run dev                  # http://localhost:3000
+npm run dev      # http://localhost:3000 (uses .env.production or .env.local)
+npm run build    # static site in out/, upload anywhere
 ```
-Only users listed in `admin_users` can use it. All checks run in the database (RLS + `is_admin()`),
+
+Deployment to app.beingblissful.co.in: see ../docs/ADMIN-DEPLOY.md.
+Only users listed in `admin_users` can use it. Every check runs in the database (RLS + `is_admin()`),
 so the browser never holds a service key.

@@ -175,6 +175,36 @@ select test.ok((select count(*) from public.saved_courses) = 0, 'saved courses a
 select test.throws($$insert into public.saved_courses (user_id, course_id) values ('aaaaaaaa-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001')$$, 'permission denied', 'cannot save courses for someone else');
 reset role;
 
+-- ── Admin tools (migration 8) ──
+set role authenticated; select test.as_user(:A);
+select test.throws('select public.admin_dashboard_stats()', 'not authorized', 'student cannot read dashboard stats');
+select test.throws($$select * from public.admin_course_lessons('c0000000-0000-0000-0000-000000000001')$$, 'not authorized', 'student cannot read lesson vimeo ids via admin RPC');
+select test.throws('select * from public.admin_list_workshops()', 'not authorized', 'student cannot read meeting links via admin RPC');
+select test.throws($$select * from public.admin_import_students('[]')$$, 'not authorized', 'student cannot import students');
+select test.throws($$select public.admin_send_notification('all', 'Hi')$$, 'not authorized', 'student cannot broadcast notifications');
+select test.ok((select count(*) from public.student_invites) = 0, 'student cannot see invites');
+reset role;
+set role authenticated; select test.as_user(:ADM);
+select test.ok((public.admin_dashboard_stats() ->> 'students')::int = 2, 'dashboard counts students (excludes admins)');
+select test.ok((select vimeo_video_id from public.admin_course_lessons('c0000000-0000-0000-0000-000000000001') where id = 'f0000000-0000-0000-0000-000000000001') = '111111', 'admin reads vimeo id');
+select test.ok((select meeting_passcode from public.admin_list_workshops() limit 1) = 'pass', 'admin reads meeting passcode');
+select test.ok((select count(*) from public.admin_import_students('[
+  {"phone":"98765 00002","courses":["law-of-attraction"]},
+  {"phone":"+91 98765 00099","full_name":"New Student","email":"new@example.com","courses":["law-of-attraction","nope"]},
+  {"phone":"12345"}]') where outcome in ('enrolled_existing','invited')) = 2, 'CSV import: existing enrolled, new invited');
+select test.ok((select outcome from public.admin_import_students('[{"phone":"12345"}]')) = 'error', 'CSV import rejects bad phone');
+select test.ok(exists (select 1 from public.enrollments where user_id = :B and status = 'active' and source = 'csv_import'), 'CSV import enrolls existing student');
+select test.ok(public.admin_send_notification('course', 'Live today', 'See you', 'c0000000-0000-0000-0000-000000000001') = 1, 'broadcast to course enrollees');
+select test.ok((public.admin_get_student(:B) -> 'enrollments' -> 0 ->> 'total')::int = 2, 'student detail includes progress totals');
+select test.ok((select count(*) from public.admin_progress_report('c0000000-0000-0000-0000-000000000001')) = 2, 'progress report lists enrolled students');
+select test.ok((select count(*) from public.admin_list_reports('actioned')) >= 1, 'admin lists actioned reports');
+reset role;
+-- invite is claimed when that phone signs up
+insert into auth.users (id, phone) values ('dddddddd-0000-0000-0000-000000000004', '919876500099');
+select test.ok((select full_name from public.profiles where id = 'dddddddd-0000-0000-0000-000000000004') = 'New Student', 'invite fills profile on sign-up');
+select test.ok(exists (select 1 from public.enrollments where user_id = 'dddddddd-0000-0000-0000-000000000004' and source = 'csv_import'), 'invite grants courses on sign-up');
+select test.ok((select claimed_by from public.student_invites where phone = '+919876500099') = 'dddddddd-0000-0000-0000-000000000004', 'invite marked claimed');
+
 \set QUIET 0
 select n, case when passed then 'PASS' else 'FAIL' end as result, label, detail from test.results order by n;
 select count(*) filter (where passed) as passed, count(*) filter (where not passed) as failed from test.results;

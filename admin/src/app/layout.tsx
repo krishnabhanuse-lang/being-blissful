@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AdminGate from "@/components/AdminGate";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +11,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AdminGate>{children}</AdminGate>
+      </body>
     </html>
   );
 }

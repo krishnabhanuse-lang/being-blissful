@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 .env*.local
 .env
+
+# Public Supabase URL + publishable key used by the static build (safe to commit: no secrets)
+!.env.production

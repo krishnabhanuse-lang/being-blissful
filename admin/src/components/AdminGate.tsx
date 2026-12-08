@@ -1,21 +1,34 @@
 "use client";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { errorMessage, supabase } from "@/lib/supabase";
 import { toIndianE164 } from "@/lib/phone";
 
 type State = "loading" | "signedOut" | "notAdmin" | "ready";
 
+const NAV: { group: string; items: [string, string][] }[] = [
+  { group: "Overview", items: [["/", "Dashboard"]] },
+  { group: "People", items: [["/students/", "Students"], ["/students/import/", "CSV import"], ["/enrollments/", "Enrollments"]] },
+  { group: "Learning", items: [["/courses/", "Courses & lessons"], ["/progress/", "Progress reports"]] },
+  { group: "Payments", items: [["/purchases/", "Payment verification"]] },
+  { group: "Engagement", items: [["/community/", "Community"], ["/messages/", "Messages"], ["/reports/", "Reports"],
+                                 ["/workshops/", "Workshops"], ["/announcements/", "Announcements"], ["/notifications/", "Push notifications"]] },
+];
+
 /** Signs the admin in with +91 OTP and only renders children for admin_users. */
 export default function AdminGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>("loading");
   const [name, setName] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const path = usePathname();
 
   const check = useCallback(async () => {
     const { data } = await supabase().auth.getSession();
     if (!data.session) return setState("signedOut");
     const { data: rows, error } = await supabase().rpc("get_my_profile");
     if (error || !rows?.length) return setState("notAdmin");
-    setName(rows[0].full_name || "Admin");
+    setName(rows[0].full_name || rows[0].phone || "Admin");
     setState(rows[0].is_admin ? "ready" : "notAdmin");
   }, []);
 
@@ -36,23 +49,42 @@ export default function AdminGate({ children }: { children: ReactNode }) {
       <main className="center">
         <div className="card narrow">
           <h2>No admin access</h2>
-          <p className="muted">This account is not an administrator.</p>
+          <p className="muted">This account is not an administrator. Ask the owner to add your number to admin_users.</p>
           <button className="btn ghost" onClick={signOut}>Log out</button>
         </div>
       </main>
     );
+  const norm = (p: string) => (p.endsWith("/") ? p : p + "/");
   return (
-    <>
-      <header className="topbar">
-        <span className="brand">BEING BLISSFUL™ Admin</span>
-        <nav>
-          <a href="/purchases">Payments</a>
+    <div className="shell">
+      <aside className={`sidebar ${menuOpen ? "open" : ""}`}>
+        <div className="brand">
+          <span className="logo sm">BB</span>
+          <div>
+            <strong>BEING BLISSFUL™</strong>
+            <small>Admin</small>
+          </div>
+        </div>
+        <nav onClick={() => setMenuOpen(false)}>
+          {NAV.map((g) => (
+            <div key={g.group}>
+              <p className="nav-group">{g.group}</p>
+              {g.items.map(([href, label]) => (
+                <Link key={href} href={href} className={norm(path) === href ? "active" : ""}>{label}</Link>
+              ))}
+            </div>
+          ))}
         </nav>
-        <span className="muted">{name}</span>
-        <button className="btn ghost small" onClick={signOut}>Log out</button>
-      </header>
-      <main className="page">{children}</main>
-    </>
+        <div className="me">
+          <span className="muted">{name}</span>
+          <button className="btn ghost small" onClick={signOut}>Log out</button>
+        </div>
+      </aside>
+      <div className="content">
+        <button className="menu-btn" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu">☰</button>
+        <main className="page">{children}</main>
+      </div>
+    </div>
   );
 }
 
