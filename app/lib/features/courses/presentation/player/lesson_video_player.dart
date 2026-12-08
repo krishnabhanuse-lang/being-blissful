@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/course_models.dart';
-import 'vimeo_web_player.dart';
+import 'platform_player.dart';
 
 /// Events the lesson screen cares about.
 class PlayerCallbacks {
@@ -16,9 +16,5 @@ typedef VideoPlayerBuilder = Widget Function(LessonPlayback playback, PlayerCall
 
 /// Swappable so widget tests don't need a real WebView.
 final videoPlayerBuilderProvider = Provider<VideoPlayerBuilder>(
-  (ref) => (playback, callbacks) => VimeoWebPlayer(
-        key: ValueKey(playback.vimeoVideoId),
-        playback: playback,
-        callbacks: callbacks,
-      ),
+  (ref) => buildPlatformPlayer,
 );
