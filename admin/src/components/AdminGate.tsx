@@ -49,7 +49,8 @@ export default function AdminGate({ children }: { children: ReactNode }) {
       <main className="center">
         <div className="card narrow">
           <h2>No admin access</h2>
-          <p className="muted">This account is not an administrator. Ask the owner to add your number to admin_users.</p>
+          <p className="muted">You are signed in, but this number is not an administrator yet. The owner can add it in Supabase → SQL Editor (see ADMIN-DEPLOY.md), then reload this page.</p>
+          <button className="btn" onClick={() => location.reload()}>Reload</button>
           <button className="btn ghost" onClick={signOut}>Log out</button>
         </div>
       </main>
@@ -101,7 +102,7 @@ function Login() {
     if (!e164) return setError("Enter a valid 10-digit Indian mobile number");
     setBusy(true);
     setError(null);
-    const { error } = await supabase().auth.signInWithOtp({ phone: e164, options: { shouldCreateUser: false } });
+    const { error } = await supabase().auth.signInWithOtp({ phone: e164, options: { shouldCreateUser: true } });
     setBusy(false);
     if (error) return setError(errorMessage(error));
     setSentTo(e164);
