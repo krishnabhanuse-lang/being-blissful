@@ -6,7 +6,7 @@ import '../../../core/router/routes.dart';
 import '../../../core/widgets/user_avatar.dart';
 import '../../auth/presentation/auth_providers.dart';
 
-/// Avatar button in tab app bars; opens the profile screen.
+/// Avatar button in tab app bars; opens Settings.
 class ProfileAction extends ConsumerWidget {
   const ProfileAction({super.key});
 
@@ -18,7 +18,7 @@ class ProfileAction extends ConsumerWidget {
       child: InkWell(
         key: const Key('profileAction'),
         customBorder: const CircleBorder(),
-        onTap: () => context.push(Routes.profile),
+        onTap: () => context.go(Routes.settings),
         child: UserAvatar(url: p?.avatarUrl, initials: p?.initials ?? '?', radius: 17),
       ),
     );

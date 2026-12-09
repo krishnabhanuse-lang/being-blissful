@@ -26,7 +26,11 @@ Migrations:
 
 Do **not** run anything in `supabase/tests/` on a real project; it is a local test harness.
 
-## 3. Phone OTP login (+91)
+## 3. Login
+The student app signs in with **email + one-time code** (see [RAZORPAY-AND-EMAIL-SETUP.md](RAZORPAY-AND-EMAIL-SETUP.md) step 2). Students can add a mobile number later in Settings.
+Phone OTP below is optional (the admin panel can still use it).
+
+### Optional: phone OTP login (+91)
 **Authentication → Sign In / Providers → Phone**: enable it and choose an SMS provider.
 - Built-in options: Twilio, Twilio Verify, MessageBird, Textlocal, Vonage.
 - Indian providers such as MSG91 work through the **Send SMS Hook** (an Edge Function we can add).

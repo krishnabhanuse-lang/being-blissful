@@ -11,6 +11,9 @@ abstract final class Routes {
   static const courses = '/courses';
   static const messages = '/messages';
   static const workshops = '/workshops';
+  static const settings = '/settings';
+  static const cart = '/cart';
+  static const orders = '/orders';
 
   static String course(String id) => '$courses/$id';
   static String lesson(String courseId, String lessonId) => '$courses/$courseId/lessons/$lessonId';

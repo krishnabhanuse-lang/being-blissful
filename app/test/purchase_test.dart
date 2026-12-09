@@ -46,7 +46,7 @@ Future<void> openPurchase(WidgetTester tester, FakePurchaseRepository purchases,
   await tester.pumpAndSettle();
   await tester.tap(find.text('Abundance Mastery'));
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('unlockCourse')));
+  await tester.tap(find.byKey(const Key('payManually')));
   await tester.pumpAndSettle();
 }
 
@@ -88,9 +88,9 @@ void main() {
     // Course page reflects the pending review
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Payment under review'), findsOneWidget);
+    expect(find.text('Bank transfer under review'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('unlockCourse')));
+    await tester.tap(find.byKey(const Key('payManually')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('cancelRequest')));
     await tester.pumpAndSettle();
@@ -135,7 +135,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Abundance Mastery'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('unlockCourse')), findsNothing);
+    expect(find.byKey(const Key('payManually')), findsNothing);
     expect(find.byKey(const Key('startCourse')), findsOneWidget);
   });
 }

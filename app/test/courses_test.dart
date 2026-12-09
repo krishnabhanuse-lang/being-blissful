@@ -101,7 +101,7 @@ void main() {
     await tester.tap(find.byKey(const Key('filter-expired')));
     await tester.pumpAndSettle();
     expect(find.text('Old Course'), findsOneWidget);
-    expect(find.text('Access expired'), findsOneWidget);
+    expect(find.textContaining('Renew'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('filter-saved')));
     await tester.tap(find.byKey(const Key('filter-saved')));
@@ -124,16 +124,20 @@ void main() {
     await tester.tap(find.text('Abundance Mastery'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('coursePrice')), findsOneWidget);
-    expect(find.byKey(const Key('unlockCourse')), findsOneWidget);
-    expect(find.text('PREVIEW'), findsOneWidget);
+    expect(find.byKey(const Key('payManually')), findsOneWidget);
+    expect(find.text('PREVIEW', skipOffstage: false), findsOneWidget);
 
-    await tester.ensureVisible(find.text('paid lesson two'));
+    await tester.scrollUntilVisible(find.text('paid lesson two'), 200,
+        scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('paid lesson two'));
     await tester.pumpAndSettle();
-    expect(find.text('This lesson is locked. Unlock the course to continue.'), findsOneWidget);
+    expect(find.text('This lesson is locked. Buy the course to continue.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('paid lesson one'));
+    await tester.scrollUntilVisible(find.text('paid lesson one'), -200,
+        scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('paid lesson one'));
     await tester.pumpAndSettle();

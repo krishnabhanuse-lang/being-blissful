@@ -11,7 +11,10 @@ import '../../notifications/presentation/notification_bell.dart';
 import '../../shell/presentation/profile_action.dart';
 import '../domain/course_models.dart';
 import 'courses_providers.dart';
-import 'widgets/course_card.dart';
+import '../../activity/activity_repository.dart';
+import '../../checkout/presentation/cart_button.dart';
+import '../../checkout/presentation/checkout_providers.dart';
+import 'widgets/course_grid_card.dart';
 
 enum CourseFilter {
   all('All'),
@@ -60,14 +63,33 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
     }
   }
 
+  Future<void> _addToCart(CourseListItem c) async {
+    try {
+      await ref.read(cartControllerProvider).add(c.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text('${c.title} added to cart'),
+            action: SnackBarAction(label: 'View cart', onPressed: () => context.push(Routes.cart)),
+          ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppException.from(e).message)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final catalogue = ref.watch(catalogueProvider);
+    final cartIds = ref.watch(cartIdsProvider).valueOrNull ?? const <String>[];
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
         title: const Text('Courses'),
-        actions: const [NotificationBell(), ProfileAction()],
+        actions: const [CartButton(), NotificationBell(), ProfileAction()],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(52),
           child: SizedBox(
@@ -111,25 +133,35 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                     const SizedBox(height: 60),
                     EmptyState(icon: Icons.school_outlined, title: _filter.label, message: _filter.emptyText),
                   ])
-                : ListView.separated(
-                    key: const Key('courseList'),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                    itemCount: items.length + 1,
-                    separatorBuilder: (_, __) => const SizedBox(height: 14),
-                    itemBuilder: (_, i) => i == items.length
-                        ? const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Center(
-                                child:
-                                    Text("That's all for now", style: TextStyle(color: AppColors.mistGrey))),
-                          )
-                        : CourseCard(
-                            key: Key('course-${items[i].id}'),
-                            course: items[i],
-                            onTap: () => context.go(Routes.course(items[i].id)),
-                            onToggleSaved: () => _toggleSaved(items[i]),
-                          ),
-                  ),
+                : LayoutBuilder(builder: (context, box) {
+                    final columns = box.maxWidth >= 900 ? 4 : (box.maxWidth >= 600 ? 3 : 2);
+                    final tileWidth = (box.maxWidth - 32 - 12 * (columns - 1)) / columns;
+                    // thumbnail (16:9) + text area
+                    final tileHeight = tileWidth * 9 / 16 + 162;
+                    return GridView.builder(
+                      key: const Key('courseList'),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        mainAxisExtent: tileHeight,
+                      ),
+                      itemCount: items.length,
+                      itemBuilder: (_, i) => CourseGridCard(
+                        key: Key('course-${items[i].id}'),
+                        course: items[i],
+                        inCart: cartIds.contains(items[i].id),
+                        onTap: () {
+                          ref.read(activityRepositoryProvider).log('view_course', entityType: 'course', entityId: items[i].id);
+                          context.go(Routes.course(items[i].id));
+                        },
+                        onToggleSaved: () => _toggleSaved(items[i]),
+                        onAddToCart: () => _addToCart(items[i]),
+                        onOpenCart: () => context.push(Routes.cart),
+                      ),
+                    );
+                  }),
           );
         },
       ),

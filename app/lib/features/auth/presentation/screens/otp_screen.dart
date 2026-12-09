@@ -7,13 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/gold_button.dart';
-import '../../domain/indian_phone.dart';
 import '../auth_controller.dart';
 
-/// Enter the 6-digit SMS code. On success the router redirects automatically.
+/// Enter the code from the email. On success the router redirects automatically.
 class OtpScreen extends ConsumerStatefulWidget {
-  const OtpScreen({super.key, required this.phone});
-  final String phone;
+  const OtpScreen({super.key, required this.email});
+  final String email;
 
   @override
   ConsumerState<OtpScreen> createState() => _OtpScreenState();
@@ -50,14 +49,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   Future<void> _verify() async {
     FocusScope.of(context).unfocus();
-    await ref.read(authControllerProvider.notifier).verifyOtp(widget.phone, _code.text.trim());
+    await ref.read(authControllerProvider.notifier).verifyOtp(widget.email, _code.text.trim());
   }
 
   Future<void> _resend() async {
-    final ok = await ref.read(authControllerProvider.notifier).sendOtp(widget.phone);
+    final ok = await ref.read(authControllerProvider.notifier).sendOtp(widget.email);
     if (ok != null && mounted) {
       _startTimer();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A new code has been sent.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A new code is on its way. Check spam too.')));
     }
   }
 
@@ -73,14 +72,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text('Verify your number', style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+            Text('Check your email', style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Text.rich(TextSpan(
               style: const TextStyle(color: AppColors.mistGrey),
               children: [
-                const TextSpan(text: 'Enter the 6-digit code sent to '),
+                const TextSpan(text: 'Enter the code we sent to '),
                 TextSpan(
-                    text: IndianPhone.pretty(widget.phone),
+                    text: widget.email,
                     style: const TextStyle(color: AppColors.champagne, fontWeight: FontWeight.w600)),
               ],
             )),
@@ -92,13 +91,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               keyboardType: TextInputType.number,
               autofillHints: const [AutofillHints.oneTimeCode],
               textAlign: TextAlign.center,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              style: const TextStyle(fontSize: 28, letterSpacing: 14, fontWeight: FontWeight.w600),
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+              style: const TextStyle(fontSize: 28, letterSpacing: 10, fontWeight: FontWeight.w600),
               decoration: const InputDecoration(hintText: '••••••', counterText: ''),
-              onChanged: (v) {
-                if (v.length == 6) _verify();
-              },
+              onSubmitted: (_) => _verify(),
             ),
+            const SizedBox(height: 8),
+            const Text("Can't find it? Check your Spam or Promotions folder.",
+                textAlign: TextAlign.center, style: TextStyle(color: AppColors.mistGrey, fontSize: 12)),
             if (error != null) ...[
               const SizedBox(height: 12),
               Text(error, key: const Key('otpError'), style: const TextStyle(color: AppColors.error)),
@@ -115,7 +115,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             Center(
               child: TextButton(
                 onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Change number', style: TextStyle(color: AppColors.mistGrey)),
+                child: const Text('Use a different email', style: TextStyle(color: AppColors.mistGrey)),
               ),
             ),
           ],

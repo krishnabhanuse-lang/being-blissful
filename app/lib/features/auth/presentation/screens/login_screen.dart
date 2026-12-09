@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,7 +7,7 @@ import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/brand_logo.dart';
 import '../../../../core/widgets/gold_button.dart';
-import '../../domain/indian_phone.dart';
+import '../../domain/email_address.dart';
 import '../auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -20,20 +19,20 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _phone = TextEditingController();
+  final _email = TextEditingController();
   bool _signUp = false;
 
   @override
   void dispose() {
-    _phone.dispose();
+    _email.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final phone = await ref.read(authControllerProvider.notifier).sendOtp(_phone.text);
-    if (phone != null && mounted) context.push(Routes.otp, extra: phone);
+    final email = await ref.read(authControllerProvider.notifier).sendOtp(_email.text);
+    if (email != null && mounted) context.push(Routes.otp, extra: email);
   }
 
   @override
@@ -99,32 +98,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const SizedBox(height: 6),
                             Text(
                                 _signUp
-                                    ? 'Create your account with your mobile number.'
+                                    ? 'Create your account with your email address.'
                                     : 'Welcome back! Please enter your details.',
                                 style: const TextStyle(color: AppColors.mistGrey)),
                             const SizedBox(height: 22),
                             TextFormField(
-                              key: const Key('phoneField'),
-                              controller: _phone,
-                              keyboardType: TextInputType.phone,
-                              autofillHints: const [AutofillHints.telephoneNumberNational],
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(10),
-                              ],
-                              validator: IndianPhone.validate,
+                              key: const Key('emailField'),
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.go,
+                              autocorrect: false,
+                              autofillHints: const [AutofillHints.email],
+                              validator: EmailAddress.validate,
                               onFieldSubmitted: (_) => _submit(),
-                              style: const TextStyle(fontSize: 17, letterSpacing: 1.2),
+                              style: const TextStyle(fontSize: 16),
                               decoration: const InputDecoration(
-                                hintText: 'Mobile number',
-                                prefixIcon: Padding(
-                                  padding: EdgeInsets.only(left: 16, right: 8),
-                                  child: Text('🇮🇳  +91',
-                                      style: TextStyle(fontSize: 16, color: AppColors.champagne)),
-                                ),
-                                prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+                                hintText: 'Email address',
+                                prefixIcon: Icon(Icons.mail_outline, color: AppColors.champagne),
                               ),
                             ),
+                            const SizedBox(height: 8),
+                            const Text('We\'ll email you a one-time code. No password needed.',
+                                style: TextStyle(color: AppColors.mistGrey, fontSize: 12)),
                             if (error != null) ...[
                               const SizedBox(height: 10),
                               Text(error, style: const TextStyle(color: AppColors.error)),
@@ -132,7 +127,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const SizedBox(height: 20),
                             GoldButton(
                               key: const Key('requestOtp'),
-                              label: 'Request OTP',
+                              label: _signUp ? 'Sign up with email' : 'Send login code',
                               loading: state.isLoading,
                               onPressed: _submit,
                             ),

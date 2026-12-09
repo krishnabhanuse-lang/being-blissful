@@ -16,15 +16,20 @@ import 'package:being_blissful/features/notifications/domain/app_notification.da
 import 'package:being_blissful/features/notifications/presentation/notifications_providers.dart';
 import 'package:being_blissful/features/profile/domain/profile.dart';
 import 'package:being_blissful/features/profile/domain/profile_repository.dart';
+import 'package:being_blissful/features/profile/domain/student_settings.dart';
+import 'package:being_blissful/features/activity/activity_repository.dart';
+import 'package:being_blissful/features/checkout/data/simulated_checkout.dart';
+import 'package:being_blissful/features/checkout/domain/checkout.dart';
+import 'package:being_blissful/features/checkout/presentation/checkout_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// In-memory auth backend: OTP "123456" is valid for any number.
+/// In-memory auth backend: code "123456" is valid for any email.
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({String? signedInAs}) : _uid = signedInAs;
   final _ctrl = StreamController<String?>.broadcast();
   String? _uid;
-  String? lastOtpPhone;
+  String? lastOtpEmail;
   int otpRequests = 0;
 
   @override
@@ -33,13 +38,13 @@ class FakeAuthRepository implements AuthRepository {
   Stream<String?> userIdChanges() => _ctrl.stream;
 
   @override
-  Future<void> sendOtp(String phoneE164) async {
+  Future<void> sendEmailOtp(String email) async {
     otpRequests++;
-    lastOtpPhone = phoneE164;
+    lastOtpEmail = email;
   }
 
   @override
-  Future<void> verifyOtp({required String phoneE164, required String code}) async {
+  Future<void> verifyEmailOtp({required String email, required String code}) async {
     if (code != '123456')
       throw const AppException('That code is incorrect or has expired. Please try again.');
     _uid = 'user-1';
@@ -59,18 +64,34 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<Profile?> fetchMyProfile() async =>
-      profile ?? const Profile(id: 'user-1', fullName: '', phone: '+919876543210');
+      profile ?? const Profile(id: 'user-1', fullName: '', email: 'asha@example.com');
+
+  Profile get _p => profile ?? const Profile(id: 'user-1', fullName: '', email: 'asha@example.com');
+
+  Profile _copy({String? fullName, String? phone, bool clearPhone = false, String? avatarUrl, bool? onboarded, StudentSettings? settings}) =>
+      Profile(
+        id: _p.id,
+        fullName: fullName ?? _p.fullName,
+        email: _p.email,
+        phone: clearPhone ? null : (phone ?? _p.phone),
+        avatarUrl: avatarUrl ?? _p.avatarUrl,
+        onboarded: onboarded ?? _p.onboarded,
+        settings: settings ?? _p.settings,
+      );
 
   @override
-  Future<void> saveRegistration({required String fullName, String? email, String? avatarUrl}) async {
-    profile = Profile(
-        id: 'user-1',
-        fullName: fullName,
-        email: email,
-        phone: '+919876543210',
-        avatarUrl: avatarUrl,
-        onboarded: true);
+  Future<void> saveRegistration({required String fullName, String? phoneE164, String? avatarUrl}) async {
+    profile = _copy(fullName: fullName, phone: phoneE164, avatarUrl: avatarUrl, onboarded: true);
   }
+
+  @override
+  Future<void> updateProfile({String? fullName, String? phoneE164, bool clearPhone = false, String? avatarUrl}) async {
+    if (phoneE164 == '+919999999999') throw const AppException('This mobile number is already used by another account.');
+    profile = _copy(fullName: fullName, phone: phoneE164, clearPhone: clearPhone, avatarUrl: avatarUrl);
+  }
+
+  @override
+  Future<void> saveSettings(StudentSettings settings) async => profile = _copy(settings: settings);
 
   @override
   Future<String> uploadAvatar({required Uint8List bytes, required String fileExtension}) async =>
@@ -248,8 +269,15 @@ List<Override> fakeOverrides(FakeAuthRepository auth, FakeProfileRepository prof
         {FakeHomeRepository? home,
         FakeNotificationsRepository? notifications,
         FakeCoursesRepository? courses,
-        FakePurchaseRepository? purchases}) =>
+        FakePurchaseRepository? purchases,
+        InMemoryCartRepository? cart,
+        CheckoutRepository? checkout,
+        PaymentGateway? gateway}) =>
     [
+      activityRepositoryProvider.overrideWithValue(const NoopActivityRepository()),
+      cartRepositoryProvider.overrideWithValue(cart ?? InMemoryCartRepository()),
+      if (checkout != null) checkoutRepositoryProvider.overrideWithValue(checkout),
+      paymentGatewayProvider.overrideWithValue(gateway ?? SimulatedPaymentGateway(delay: Duration.zero)),
       purchaseRepositoryProvider.overrideWithValue(purchases ?? FakePurchaseRepository()),
       proofPickerProvider.overrideWithValue(
           () async => PaymentProof(bytes: Uint8List.fromList([1, 2, 3]), extension: 'jpg')),

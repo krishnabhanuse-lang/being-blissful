@@ -2,9 +2,9 @@
 \set ON_ERROR_STOP 1
 \set QUIET 1
 create schema test;
-grant usage on schema test to authenticated, anon;
+grant usage on schema test to authenticated, anon, service_role;
 create table test.results (n serial, label text, passed boolean, detail text);
-grant all on test.results to authenticated, anon; grant usage on sequence test.results_n_seq to authenticated, anon;
+grant all on test.results to authenticated, anon, service_role; grant usage on sequence test.results_n_seq to authenticated, anon, service_role;
 create function test.ok(cond boolean, label text) returns void language plpgsql as $$
 begin insert into test.results (label, passed) values (label, coalesce(cond, false)); end $$;
 create function test.throws(stmt text, pattern text, label text) returns void language plpgsql as $$
@@ -16,7 +16,7 @@ exception when others then
 end $$;
 create function test.as_user(u uuid) returns void language sql as
   $$ select set_config('request.jwt.claim.sub', coalesce(u::text, ''), false) $$;
-grant execute on all functions in schema test to authenticated, anon;
+grant execute on all functions in schema test to authenticated, anon, service_role;
 
 -- ── Fixtures (as postgres) ──
 insert into auth.users (id, phone, raw_user_meta_data) values
@@ -204,6 +204,55 @@ insert into auth.users (id, phone) values ('dddddddd-0000-0000-0000-000000000004
 select test.ok((select full_name from public.profiles where id = 'dddddddd-0000-0000-0000-000000000004') = 'New Student', 'invite fills profile on sign-up');
 select test.ok(exists (select 1 from public.enrollments where user_id = 'dddddddd-0000-0000-0000-000000000004' and source = 'csv_import'), 'invite grants courses on sign-up');
 select test.ok((select claimed_by from public.student_invites where phone = '+919876500099') = 'dddddddd-0000-0000-0000-000000000004', 'invite marked claimed');
+
+-- ── Email sign-up, settings, cart, Razorpay, activity (migration 9) ──
+insert into public.courses (id, slug, title, price_inr, is_published)
+  values ('c0000000-0000-0000-0000-000000000002', 'money-mindset', 'Money Mindset', 1999, true),
+         ('c0000000-0000-0000-0000-000000000003', 'free-intro', 'Free Intro', 0, true);
+update public.courses set is_free = true where id = 'c0000000-0000-0000-0000-000000000003';
+insert into auth.users (id, email) values ('eeeeeeee-0000-0000-0000-000000000005', 'mail@example.com');
+\set E '''eeeeeeee-0000-0000-0000-000000000005'''
+select test.ok((select email from public.profiles where id = :E) = 'mail@example.com' and (select phone from public.profiles where id = :E) is null, 'email sign-up creates profile without phone');
+select test.ok(exists (select 1 from public.activity_log where user_id = :E and event = 'signed_up'), 'sign-up is tracked');
+set role authenticated; select test.as_user(:E);
+update public.profiles set phone = '+919811122233', settings = '{"autoplay_next": true}' where id = :E;
+select test.ok((select settings ->> 'autoplay_next' from public.get_my_profile()) = 'true', 'student saves settings and mobile');
+select test.throws($$update public.profiles set phone = '12345' where id = 'eeeeeeee-0000-0000-0000-000000000005'$$, 'check', 'invalid mobile rejected');
+select test.throws($$update public.profiles set is_blocked = false where id = 'eeeeeeee-0000-0000-0000-000000000005'$$, 'permission denied', 'student cannot unblock self');
+insert into public.cart_items (course_id) values ('c0000000-0000-0000-0000-000000000002');
+select test.throws($$insert into public.cart_items (course_id) values ('c0000000-0000-0000-0000-000000000003')$$, 'row-level security', 'free course cannot go in cart');
+select test.throws($$insert into public.cart_items (user_id, course_id) values ('aaaaaaaa-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001')$$, 'permission denied', 'cannot fill someone else''s cart');
+select public.log_activity('view_course', 'course', 'c0000000-0000-0000-0000-000000000002');
+select test.throws($$select public.log_activity('enrolled')$$, 'unknown event', 'app cannot fake server events');
+select test.throws($$insert into public.activity_log (user_id, event) values ('eeeeeeee-0000-0000-0000-000000000005', 'enrolled')$$, 'permission denied', 'app cannot write activity directly');
+select test.throws($$select * from public.prepare_razorpay_order('eeeeeeee-0000-0000-0000-000000000005', array['c0000000-0000-0000-0000-000000000002']::uuid[])$$, 'permission denied', 'student cannot create orders directly');
+select test.throws($$select public.complete_razorpay_order('order_x', 'pay_x')$$, 'permission denied', 'student cannot mark orders paid');
+select test.throws($$select public.admin_activity()$$, 'not authorized', 'student cannot read activity feed');
+reset role;
+set role authenticated; select test.as_user(:A);
+select test.ok((select count(*) from public.cart_items) = 0, 'carts are private');
+select test.ok(not exists (select 1 from public.activity_log where user_id <> :A), 'activity is private');
+reset role;
+-- Edge Function path (service role)
+set role service_role; select test.as_user(null);
+select order_id as oid, amount_paise as amt from public.prepare_razorpay_order(:E, array['c0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000003']::uuid[]) \gset
+select test.ok(:amt = 199900, 'order amount comes from DB prices and skips free courses');
+select public.attach_razorpay_order(:'oid', 'order_TEST1');
+select test.ok((public.complete_razorpay_order('order_TEST1', 'pay_TEST1') ->> 'status') = 'paid', 'verified payment completes order');
+select test.ok((public.complete_razorpay_order('order_TEST1', 'pay_TEST1') ->> 'status') = 'already_paid', 'completion is idempotent');
+reset role;
+select test.ok(exists (select 1 from public.enrollments where user_id = :E and course_id = 'c0000000-0000-0000-0000-000000000002' and status = 'active' and source = 'purchase'), 'Razorpay payment enrolls student');
+select test.ok((select count(*) from public.purchase_requests where user_id = :E and provider = 'razorpay' and status = 'approved') = 1, 'payment recorded for admin');
+select test.ok(not exists (select 1 from public.cart_items where user_id = :E), 'cart cleared after payment');
+select test.ok((select count(*) from public.activity_log where user_id = :E and event in ('added_to_cart','view_course','payment_succeeded','enrolled')) = 4, 'cart, view, payment and enrollment tracked');
+set role service_role; select test.as_user(null);
+select test.throws($$select * from public.prepare_razorpay_order('eeeeeeee-0000-0000-0000-000000000005', array['c0000000-0000-0000-0000-000000000002']::uuid[])$$, 'already yours', 'cannot pay twice for an owned course');
+reset role;
+set role authenticated; select test.as_user(:ADM);
+select test.ok((select count(*) from public.admin_activity(:E)) >= 4, 'admin sees student activity');
+select test.ok((select status from public.admin_list_orders() limit 1) = 'paid', 'admin sees orders');
+select test.ok((public.admin_dashboard_stats() ->> 'online_orders_30d')::int = 1, 'dashboard counts online orders');
+reset role;
 
 \set QUIET 0
 select n, case when passed then 'PASS' else 'FAIL' end as result, label, detail from test.results order by n;

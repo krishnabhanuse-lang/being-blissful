@@ -9,6 +9,7 @@ import '../features/home/domain/home_models.dart';
 import '../features/notifications/domain/app_notification.dart';
 import '../features/profile/domain/profile.dart';
 import '../features/profile/domain/profile_repository.dart';
+import '../features/profile/domain/student_settings.dart';
 
 /// In-memory backend for the demo build: lets anyone tap through every
 /// screen without a Supabase project. Nothing leaves the phone.
@@ -185,13 +186,13 @@ class DemoAuthRepository implements AuthRepository {
   Stream<String?> userIdChanges() => s.authChanges.stream;
 
   @override
-  Future<void> sendOtp(String phoneE164) async {
+  Future<void> sendEmailOtp(String email) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
-    s.profile ??= Profile(id: 'demo-user', fullName: '', phone: phoneE164);
+    s.profile ??= Profile(id: 'demo-user', fullName: '', email: email);
   }
 
   @override
-  Future<void> verifyOtp({required String phoneE164, required String code}) async {
+  Future<void> verifyEmailOtp({required String email, required String code}) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     if (code != DemoStore.demoOtp) throw const AppException('Demo: use the code 123456.');
     s.uid = 'demo-user';
@@ -216,17 +217,31 @@ class DemoProfileRepository implements ProfileRepository {
   @override
   Future<Profile?> fetchMyProfile() async => s.profile;
 
-  @override
-  Future<void> saveRegistration({required String fullName, String? email, String? avatarUrl}) async {
-    s.profile = Profile(
-      id: 'demo-user',
-      fullName: fullName.trim(),
-      email: email,
-      phone: s.profile?.phone,
-      avatarUrl: avatarUrl,
-      onboarded: true,
+  Profile _copy({String? fullName, String? phone, bool clearPhone = false, String? avatarUrl, bool? onboarded, StudentSettings? settings}) {
+    final p = s.profile!;
+    return Profile(
+      id: p.id,
+      fullName: fullName ?? p.fullName,
+      email: p.email,
+      phone: clearPhone ? null : (phone ?? p.phone),
+      avatarUrl: avatarUrl ?? p.avatarUrl,
+      onboarded: onboarded ?? p.onboarded,
+      settings: settings ?? p.settings,
     );
   }
+
+  @override
+  Future<void> saveRegistration({required String fullName, String? phoneE164, String? avatarUrl}) async {
+    s.profile = _copy(fullName: fullName.trim(), phone: phoneE164, avatarUrl: avatarUrl, onboarded: true);
+  }
+
+  @override
+  Future<void> updateProfile({String? fullName, String? phoneE164, bool clearPhone = false, String? avatarUrl}) async {
+    s.profile = _copy(fullName: fullName?.trim(), phone: phoneE164, clearPhone: clearPhone, avatarUrl: avatarUrl);
+  }
+
+  @override
+  Future<void> saveSettings(StudentSettings settings) async => s.profile = _copy(settings: settings);
 
   @override
   Future<String> uploadAvatar({required Uint8List bytes, required String fileExtension}) async => '';

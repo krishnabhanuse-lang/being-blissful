@@ -1,35 +1,43 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
-import '../domain/indian_phone.dart';
+import '../../activity/activity_repository.dart';
+import '../domain/email_address.dart';
 import 'auth_providers.dart';
 
-/// Handles the OTP login flow. State holds the last error (if any) while idle.
+/// Email OTP login / sign-up. State holds the last error (if any) while idle.
 class AuthController extends AutoDisposeAsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  /// Returns the E.164 phone on success so the UI can move to the OTP screen.
-  Future<String?> sendOtp(String rawPhone) async {
-    final phone = IndianPhone.toE164(rawPhone);
+  /// Returns the normalised email on success so the UI can move to the code screen.
+  Future<String?> sendOtp(String rawEmail) async {
+    final email = EmailAddress.normalize(rawEmail);
+    if (!EmailAddress.isValid(email)) {
+      state = AsyncError(const AppException('Enter a valid email address'), StackTrace.current);
+      return null;
+    }
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() => ref.read(authRepositoryProvider).sendOtp(phone));
-    return state.hasError ? null : phone;
+    state = await AsyncValue.guard(() => ref.read(authRepositoryProvider).sendEmailOtp(email));
+    return state.hasError ? null : email;
   }
 
-  Future<bool> verifyOtp(String phone, String code) async {
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      state = AsyncError(const AppException('Enter the 6-digit code'), StackTrace.current);
+  Future<bool> verifyOtp(String email, String code) async {
+    if (!EmailAddress.isValidCode(code)) {
+      state = AsyncError(const AppException('Enter the code from the email'), StackTrace.current);
       return false;
     }
     state = const AsyncLoading();
-    state = await AsyncValue.guard(
-        () => ref.read(authRepositoryProvider).verifyOtp(phoneE164: phone, code: code));
-    if (!state.hasError) ref.invalidate(myProfileProvider);
+    state = await AsyncValue.guard(() => ref.read(authRepositoryProvider).verifyEmailOtp(email: email, code: code));
+    if (!state.hasError) {
+      ref.read(activityRepositoryProvider).log('login');
+      ref.invalidate(myProfileProvider);
+    }
     return !state.hasError;
   }
 
   Future<void> signOut() async {
+    await ref.read(activityRepositoryProvider).log('logout');
     state = const AsyncLoading();
     state = await AsyncValue.guard(() => ref.read(authRepositoryProvider).signOut());
   }

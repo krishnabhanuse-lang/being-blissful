@@ -12,7 +12,9 @@ import '../../features/courses/presentation/lesson_screen.dart';
 import '../../features/enrollment/presentation/purchase_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
-import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/checkout/presentation/cart_screen.dart';
+import '../../features/checkout/presentation/orders_screen.dart';
+import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/profile/presentation/register_screen.dart';
 import '../../features/shell/presentation/main_shell.dart';
 import '../../features/shell/presentation/tab_placeholder.dart';
@@ -51,7 +53,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: 'otp',
-            builder: (_, s) => OtpScreen(phone: s.extra as String? ?? ''),
+            builder: (_, s) => OtpScreen(email: s.extra as String? ?? ''),
             redirect: (_, s) => s.extra is String ? null : Routes.login,
           ),
         ],
@@ -61,7 +63,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: Routes.accountProblem,
         builder: (_, __) => AccountProblemScreen(blocked: ref.read(authStatusProvider) == AuthStatus.blocked),
       ),
-      GoRoute(path: Routes.profile, builder: (_, __) => const ProfileScreen()),
+      GoRoute(path: Routes.profile, redirect: (_, __) => Routes.settings),
+      GoRoute(path: Routes.cart, builder: (_, __) => const CartScreen()),
+      GoRoute(path: Routes.orders, builder: (_, __) => const OrdersScreen()),
       GoRoute(path: Routes.notifications, builder: (_, __) => const NotificationsScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => MainShell(navigationShell: shell),
@@ -99,6 +103,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ]),
           tab(Routes.messages, 'Messages', Icons.chat_bubble),
           tab(Routes.workshops, 'Workshops', Icons.event),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.settings, builder: (_, __) => const SettingsScreen())]),
         ],
       ),
     ],

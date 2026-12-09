@@ -4,11 +4,11 @@ abstract interface class AuthRepository {
   Stream<String?> userIdChanges();
   String? get currentUserId;
 
-  /// Sends a 6-digit OTP by SMS to an Indian number (E.164, +91...).
-  Future<void> sendOtp(String phoneE164);
+  /// Emails a one-time code. Creates the account on first use (sign-up).
+  Future<void> sendEmailOtp(String email);
 
-  /// Verifies the code and creates a session.
-  Future<void> verifyOtp({required String phoneE164, required String code});
+  /// Verifies the emailed code and creates a session.
+  Future<void> verifyEmailOtp({required String email, required String code});
 
   Future<void> signOut();
 }

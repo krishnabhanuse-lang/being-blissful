@@ -19,6 +19,7 @@ dependencies:
   intl: ^0.19.0
   url_launcher: ^6.3.3
   web: ^1.1.2
+  razorpay_flutter: ^1.4.7
   # Added in Step 3: firebase_core, firebase_messaging, flutter_local_notifications
 
 dev_dependencies:

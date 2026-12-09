@@ -16,18 +16,19 @@ class SupabaseAuthRepository implements AuthRepository {
   String? get currentUserId => _auth.currentUser?.id;
 
   @override
-  Future<void> sendOtp(String phoneE164) async {
+  Future<void> sendEmailOtp(String email) async {
     try {
-      await _auth.signInWithOtp(phone: phoneE164, shouldCreateUser: true);
+      // No redirect URL: the email template shows the code ({{ .Token }}), the app verifies it.
+      await _auth.signInWithOtp(email: email, shouldCreateUser: true);
     } catch (e) {
       throw AppException.from(e);
     }
   }
 
   @override
-  Future<void> verifyOtp({required String phoneE164, required String code}) async {
+  Future<void> verifyEmailOtp({required String email, required String code}) async {
     try {
-      final res = await _auth.verifyOTP(phone: phoneE164, token: code, type: OtpType.sms);
+      final res = await _auth.verifyOTP(email: email, token: code, type: OtpType.email);
       if (res.session == null) throw const AppException('Verification failed. Please try again.');
     } catch (e) {
       throw AppException.from(e);

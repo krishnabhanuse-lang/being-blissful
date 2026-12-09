@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'demo/demo_store.dart';
+import 'features/activity/activity_repository.dart';
 import 'features/auth/presentation/auth_providers.dart';
+import 'features/checkout/data/simulated_checkout.dart';
+import 'features/checkout/presentation/checkout_providers.dart';
 import 'features/courses/presentation/courses_providers.dart';
 import 'features/enrollment/presentation/purchase_providers.dart';
 import 'features/home/presentation/home_providers.dart';
@@ -18,6 +21,7 @@ void main() {
 
 Widget buildDemoApp() {
   final store = DemoStore();
+  final cart = InMemoryCartRepository();
   late final ProviderContainer container;
   container = ProviderContainer(overrides: [
     authRepositoryProvider.overrideWithValue(DemoAuthRepository(store)),
@@ -32,6 +36,21 @@ Widget buildDemoApp() {
       container.invalidate(myPurchaseRequestsProvider);
       container.invalidate(courseDetailProvider);
     })),
+    activityRepositoryProvider.overrideWithValue(const NoopActivityRepository()),
+    cartRepositoryProvider.overrideWithValue(cart),
+    paymentGatewayProvider.overrideWithValue(SimulatedPaymentGateway(delay: const Duration(seconds: 2))),
+    checkoutRepositoryProvider.overrideWithValue(SimulatedCheckoutRepository(
+      cart: cart,
+      priceOf: (id) => store.courses.firstWhere((c) => c.id == id).priceInr,
+      onPaid: (ids) {
+        for (final id in ids) {
+          store.enroll(id);
+        }
+        store.notify('enrollment', "You're enrolled!", 'Payment received. Enjoy your new course.');
+        container.invalidate(homeDashboardProvider);
+        container.invalidate(unreadNotificationsProvider);
+      },
+    )),
   ]);
   return UncontrolledProviderScope(
     container: container,

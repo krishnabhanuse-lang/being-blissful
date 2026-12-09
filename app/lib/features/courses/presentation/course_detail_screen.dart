@@ -12,6 +12,8 @@ import '../../../core/widgets/gold_button.dart';
 import '../../home/presentation/widgets/home_sections.dart';
 import '../../enrollment/domain/purchase.dart';
 import '../../enrollment/presentation/purchase_providers.dart';
+import '../../checkout/presentation/cart_button.dart';
+import '../../checkout/presentation/checkout_providers.dart';
 import '../domain/course_models.dart';
 import 'courses_providers.dart';
 
@@ -29,12 +31,23 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   void _openLesson(CourseDetail d, LessonItem l) {
     if (!d.canOpen(l)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('This lesson is locked. Unlock the course to continue.'),
-        action: SnackBarAction(label: 'Unlock', onPressed: () => context.push(Routes.purchase(d.course.id))),
+        content: const Text('This lesson is locked. Buy the course to continue.'),
+        action: SnackBarAction(label: 'Buy now', onPressed: () => _buyNow(d.course.id)),
       ));
       return;
     }
     context.push(Routes.lesson(d.course.id, l.id));
+  }
+
+  Future<void> _buyNow(String courseId) async {
+    try {
+      await ref.read(cartControllerProvider).add(courseId);
+      if (mounted) context.push(Routes.cart);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppException.from(e).message)));
+      }
+    }
   }
 
   Future<void> _start(CourseDetail d) async {
@@ -62,7 +75,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   Widget build(BuildContext context) {
     final detail = ref.watch(courseDetailProvider(widget.courseId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Course')),
+      appBar: AppBar(title: const Text('Course'), actions: const [CartButton()]),
       body: AsyncValueView<CourseDetail>(
         value: detail,
         onRetry: () => ref.invalidate(courseDetailProvider(widget.courseId)),
@@ -83,7 +96,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                   Text('${d.modules.length} modules · ${d.orderedLessons.length} lessons',
                       style: const TextStyle(color: AppColors.mistGrey)),
                   const SizedBox(height: 16),
-                  _AccessPanel(detail: d, busy: _busy, onStart: () => _start(d)),
+                  _AccessPanel(detail: d, busy: _busy, onStart: () => _start(d), onBuyNow: () => _buyNow(d.course.id)),
                   if (d.course.description != null) ...[
                     const SizedBox(height: 20),
                     Text('About this course', style: Theme.of(context).textTheme.titleMedium),
@@ -133,10 +146,11 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
 }
 
 class _AccessPanel extends ConsumerWidget {
-  const _AccessPanel({required this.detail, required this.busy, required this.onStart});
+  const _AccessPanel({required this.detail, required this.busy, required this.onStart, required this.onBuyNow});
   final CourseDetail detail;
   final bool busy;
   final VoidCallback onStart;
+  final VoidCallback onBuyNow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -179,7 +193,7 @@ class _AccessPanel extends ConsumerWidget {
           const Icon(Icons.lock_outline, color: AppColors.royalGold),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(expired ? 'Your access has expired' : 'Unlock full access',
+            child: Text(expired ? 'Your access has expired' : 'Get full access',
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
           Text(Fmt.inr(c.priceInr),
@@ -193,9 +207,41 @@ class _AccessPanel extends ConsumerWidget {
         ],
         const SizedBox(height: 12),
         GoldButton(
-          key: const Key('unlockCourse'),
-          label: pending ? 'Payment under review' : (expired ? 'Renew access' : 'Unlock course'),
+          key: const Key('buyNow'),
+          label: expired ? 'Renew now' : 'Buy now',
+          onPressed: onBuyNow,
+        ),
+        const SizedBox(height: 8),
+        Builder(builder: (context) {
+          final inCart = ref.watch(cartIdsProvider).valueOrNull?.contains(c.id) ?? false;
+          return OutlinedButton.icon(
+            key: const Key('addToCart'),
+            onPressed: inCart
+                ? () => context.push(Routes.cart)
+                : () async {
+                    try {
+                      await ref.read(cartControllerProvider).add(c.id);
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(AppException.from(e).message)));
+                      }
+                    }
+                  },
+            icon: Icon(inCart ? Icons.check : Icons.add_shopping_cart),
+            label: Text(inCart ? 'In cart · view cart' : 'Add to cart'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.champagne,
+              side: const BorderSide(color: AppColors.royalGold),
+              minimumSize: const Size.fromHeight(46),
+            ),
+          );
+        }),
+        TextButton(
+          key: const Key('payManually'),
           onPressed: () => context.push(Routes.purchase(c.id)),
+          child: Text(pending ? 'Bank transfer under review' : 'Pay by bank transfer instead',
+              style: const TextStyle(color: AppColors.mistGrey, fontSize: 12)),
         ),
         if (detail.orderedLessons.any((l) => l.isPreview)) ...[
           const SizedBox(height: 8),

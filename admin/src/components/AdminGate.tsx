@@ -8,10 +8,10 @@ import { toIndianE164 } from "@/lib/phone";
 type State = "loading" | "signedOut" | "notAdmin" | "ready";
 
 const NAV: { group: string; items: [string, string][] }[] = [
-  { group: "Overview", items: [["/", "Dashboard"]] },
+  { group: "Overview", items: [["/", "Dashboard"], ["/activity/", "Student activity"]] },
   { group: "People", items: [["/students/", "Students"], ["/students/import/", "CSV import"], ["/enrollments/", "Enrollments"]] },
   { group: "Learning", items: [["/courses/", "Courses & lessons"], ["/progress/", "Progress reports"]] },
-  { group: "Payments", items: [["/purchases/", "Payment verification"]] },
+  { group: "Payments", items: [["/orders/", "Online orders (Razorpay)"], ["/purchases/", "Bank transfers"]] },
   { group: "Engagement", items: [["/community/", "Community"], ["/messages/", "Messages"], ["/reports/", "Reports"],
                                  ["/workshops/", "Workshops"], ["/announcements/", "Announcements"], ["/notifications/", "Push notifications"]] },
 ];

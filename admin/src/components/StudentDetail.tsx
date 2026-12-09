@@ -1,4 +1,5 @@
 "use client";
+import ActivityFeed from "@/components/ActivityFeed";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { must, useLoad } from "@/lib/useLoad";
@@ -111,6 +112,9 @@ export default function StudentDetail({ userId, onClose, onChanged }: { userId: 
               </tbody></table></div>
             </>
           )}
+
+          <h3>Activity</h3>
+          <ActivityFeed userId={userId} compact />
 
           <h3>Send a notification to this student</h3>
           <input placeholder="Title" value={note.title} onChange={(e) => { setNote({ ...note, title: e.target.value }); setSent(false); }} />

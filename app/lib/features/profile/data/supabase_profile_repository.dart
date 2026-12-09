@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/errors/app_exception.dart';
 import '../domain/profile.dart';
 import '../domain/profile_repository.dart';
+import '../domain/student_settings.dart';
 
 class SupabaseProfileRepository implements ProfileRepository {
   SupabaseProfileRepository(this._client);
@@ -28,17 +29,50 @@ class SupabaseProfileRepository implements ProfileRepository {
   }
 
   @override
-  Future<void> saveRegistration({required String fullName, String? email, String? avatarUrl}) async {
+  Future<void> saveRegistration({required String fullName, String? phoneE164, String? avatarUrl}) async {
     try {
       await _client.from('profiles').update({
         'full_name': fullName.trim(),
-        'email': (email == null || email.trim().isEmpty) ? null : email.trim(),
+        if (phoneE164 != null) 'phone': phoneE164,
         if (avatarUrl != null) 'avatar_url': avatarUrl,
         'onboarded': true,
       }).eq('id', _uid);
     } catch (e) {
+      throw _friendly(e);
+    }
+  }
+
+  @override
+  Future<void> updateProfile({String? fullName, String? phoneE164, bool clearPhone = false, String? avatarUrl}) async {
+    final values = <String, dynamic>{
+      if (fullName != null) 'full_name': fullName.trim(),
+      if (phoneE164 != null) 'phone': phoneE164,
+      if (clearPhone) 'phone': null,
+      if (avatarUrl != null) 'avatar_url': avatarUrl,
+    };
+    if (values.isEmpty) return;
+    try {
+      await _client.from('profiles').update(values).eq('id', _uid);
+    } catch (e) {
+      throw _friendly(e);
+    }
+  }
+
+  @override
+  Future<void> saveSettings(StudentSettings settings) async {
+    try {
+      await _client.from('profiles').update({'settings': settings.toMap()}).eq('id', _uid);
+    } catch (e) {
       throw AppException.from(e);
     }
+  }
+
+  AppException _friendly(Object e) {
+    final text = e.toString();
+    if (text.contains('profiles_phone_key') || text.contains('duplicate key')) {
+      return const AppException('This mobile number is already used by another account.');
+    }
+    return AppException.from(e);
   }
 
   @override

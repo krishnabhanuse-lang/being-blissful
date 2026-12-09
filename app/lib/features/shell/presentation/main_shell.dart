@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import 'mini_player.dart';
 
-/// Bottom navigation shell for the five main tabs.
+/// Bottom navigation shell: five main tabs plus Settings.
 class MainShell extends StatelessWidget {
   const MainShell({super.key, required this.navigationShell});
 
@@ -19,6 +19,8 @@ class MainShell extends StatelessWidget {
         icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Messages'),
     NavigationDestination(
         icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: 'Workshops'),
+    NavigationDestination(
+        icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
   ];
 
   @override
@@ -28,6 +30,8 @@ class MainShell extends StatelessWidget {
       bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
         const MiniPlayer(),
         NavigationBar(
+          key: const Key('bottomNav'),
+          labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 11, overflow: TextOverflow.ellipsis)),
           selectedIndex: navigationShell.currentIndex,
           destinations: destinations,
           onDestinationSelected: (i) => navigationShell.goBranch(

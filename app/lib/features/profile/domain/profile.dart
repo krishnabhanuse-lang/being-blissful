@@ -1,3 +1,5 @@
+import 'student_settings.dart';
+
 /// The signed-in student's own profile (includes private fields).
 class Profile {
   const Profile({
@@ -10,6 +12,7 @@ class Profile {
     this.onboarded = false,
     this.isBlocked = false,
     this.isAdmin = false,
+    this.settings = const StudentSettings(),
   });
 
   final String id;
@@ -21,6 +24,10 @@ class Profile {
   final bool onboarded;
   final bool isBlocked;
   final bool isAdmin;
+  final StudentSettings settings;
+
+  /// Name to show; falls back to the part of the email before @.
+  String get displayName => fullName.trim().isNotEmpty ? fullName : (email?.split('@').first ?? 'Student');
 
   String get firstName => fullName.trim().split(RegExp(r'\s+')).first;
 
@@ -40,5 +47,6 @@ class Profile {
         onboarded: (m['onboarded'] as bool?) ?? false,
         isBlocked: (m['is_blocked'] as bool?) ?? false,
         isAdmin: (m['is_admin'] as bool?) ?? false,
+        settings: StudentSettings.fromMap(m['settings'] is Map ? Map<String, dynamic>.from(m['settings'] as Map) : null),
       );
 }

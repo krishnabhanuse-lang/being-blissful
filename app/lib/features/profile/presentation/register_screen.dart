@@ -12,7 +12,7 @@ import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/auth_providers.dart';
 import 'registration_controller.dart';
 
-/// Student registration after first OTP login: name, email, profile picture.
+/// Student registration after the first email login: name, optional mobile, profile picture.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -23,17 +23,15 @@ class RegisterScreen extends ConsumerStatefulWidget {
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _email = TextEditingController();
+  final _phone = TextEditingController();
   Uint8List? _avatar;
   String _avatarExt = 'jpg';
   bool _prefilled = false;
 
-  static final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-
   @override
   void dispose() {
     _name.dispose();
-    _email.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -60,7 +58,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     FocusScope.of(context).unfocus();
     await ref.read(registrationControllerProvider.notifier).submit(
           fullName: _name.text,
-          email: _email.text,
+          phoneE164: _phone.text.trim().isEmpty ? null : IndianPhone.toE164(_phone.text),
           avatarBytes: _avatar,
           avatarExtension: _avatarExt,
         );
@@ -73,7 +71,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!_prefilled && profile != null) {
       _prefilled = true;
       _name.text = profile.fullName;
-      _email.text = profile.email ?? '';
+      _phone.text = profile.phone != null ? profile.phone!.replaceFirst('+91', '') : '';
     }
     final error = state.hasError ? AppException.from(state.error!).message : null;
 
@@ -134,21 +132,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               ),
               const SizedBox(height: 16),
               TextFormField(
-                key: const Key('emailField'),
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email'),
-                validator: (v) {
-                  final t = v?.trim() ?? '';
-                  if (t.isEmpty) return null;
-                  return _emailRe.hasMatch(t) ? null : 'Enter a valid email';
-                },
+                enabled: false,
+                initialValue: profile?.email ?? '',
+                decoration: const InputDecoration(labelText: 'Email (verified)', prefixIcon: Icon(Icons.verified, color: AppColors.royalGold)),
               ),
               const SizedBox(height: 16),
               TextFormField(
-                enabled: false,
-                initialValue: profile?.phone != null ? IndianPhone.pretty(profile!.phone!) : '',
-                decoration: const InputDecoration(labelText: 'Mobile number (verified)'),
+                key: const Key('phoneField'),
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Mobile number (optional)', prefixText: '+91  '),
+                validator: (v) => (v == null || v.trim().isEmpty) ? null : IndianPhone.validate(v),
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),

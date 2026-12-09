@@ -10,7 +10,7 @@ class RegistrationController extends AutoDisposeAsyncNotifier<void> {
 
   Future<bool> submit({
     required String fullName,
-    String? email,
+    String? phoneE164,
     Uint8List? avatarBytes,
     String avatarExtension = 'jpg',
   }) async {
@@ -21,7 +21,7 @@ class RegistrationController extends AutoDisposeAsyncNotifier<void> {
       if (avatarBytes != null) {
         avatarUrl = await repo.uploadAvatar(bytes: avatarBytes, fileExtension: avatarExtension);
       }
-      await repo.saveRegistration(fullName: fullName, email: email, avatarUrl: avatarUrl);
+      await repo.saveRegistration(fullName: fullName, phoneE164: phoneE164, avatarUrl: avatarUrl);
     });
     if (state.hasError) return false;
     ref.invalidate(myProfileProvider); // router moves on to Home
