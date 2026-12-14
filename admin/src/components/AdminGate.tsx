@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { errorMessage, supabase } from "@/lib/supabase";
-import { toIndianE164 } from "@/lib/phone";
 
 type State = "loading" | "signedOut" | "notAdmin" | "ready";
 
@@ -16,7 +15,7 @@ const NAV: { group: string; items: [string, string][] }[] = [
                                  ["/workshops/", "Workshops"], ["/announcements/", "Announcements"], ["/notifications/", "Push notifications"]] },
 ];
 
-/** Signs the admin in with +91 OTP and only renders children for admin_users. */
+/** Signs the admin in with email + password and only renders children for admin_users. */
 export default function AdminGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>("loading");
   const [name, setName] = useState("");
@@ -102,12 +101,8 @@ export default function AdminGate({ children }: { children: ReactNode }) {
 }
 
 function Login() {
-  const [phone, setPhone] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -120,62 +115,18 @@ function Login() {
     if (error) setError(errorMessage(error));
   }
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    const e164 = toIndianE164(phone);
-    if (!e164) return setError("Enter a valid 10-digit Indian mobile number");
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase().auth.signInWithOtp({ phone: e164, options: { shouldCreateUser: true } });
-    setBusy(false);
-    if (error) return setError(errorMessage(error));
-    setSentTo(e164);
-  }
-
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    if (!/^\d{6}$/.test(code)) return setError("Enter the 6-digit code");
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase().auth.verifyOtp({ phone: sentTo!, token: code, type: "sms" });
-    setBusy(false);
-    if (error) setError(errorMessage(error));
-  }
-
   return (
     <main className="center">
       <div className="card narrow">
         <div className="logo">BB</div>
         <h2>Admin sign in</h2>
-        <div className="tabs">
-          <button type="button" className={`tab ${mode === "email" ? "active" : ""}`} onClick={() => { setMode("email"); setError(null); }}>Email</button>
-          <button type="button" className={`tab ${mode === "phone" ? "active" : ""}`} onClick={() => { setMode("phone"); setError(null); }}>Mobile OTP</button>
-        </div>
-        {mode === "email" ? (
-          <form onSubmit={emailLogin}>
-            <label>Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
-            <label>Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-            <button className="btn" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-          </form>
-        ) : !sentTo ? (
-          <form onSubmit={send}>
-            <label>Mobile number</label>
-            <div className="phone">
-              <span>+91</span>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="numeric" maxLength={14} autoFocus />
-            </div>
-            <button className="btn" disabled={busy}>{busy ? "Sending…" : "Request OTP"}</button>
-          </form>
-        ) : (
-          <form onSubmit={verify}>
-            <label>Code sent to {sentTo}</label>
-            <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} autoFocus />
-            <button className="btn" disabled={busy}>{busy ? "Verifying…" : "Verify"}</button>
-            <button type="button" className="btn ghost" onClick={() => setSentTo(null)}>Change number</button>
-          </form>
-        )}
+        <form onSubmit={emailLogin}>
+          <label>Email</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required autoFocus />
+          <label>Password</label>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <button className="btn" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        </form>
         {error && <p className="error">{error}</p>}
       </div>
     </main>

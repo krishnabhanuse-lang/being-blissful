@@ -24,31 +24,70 @@ import 'package:being_blissful/features/checkout/presentation/checkout_providers
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// In-memory auth backend: code "123456" is valid for any email.
+/// In-memory auth backend. Accounts are email → password.
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({String? signedInAs}) : _uid = signedInAs;
+  FakeAuthRepository({String? signedInAs, Map<String, String>? accounts, this.requireEmailConfirm = false})
+      : _uid = signedInAs,
+        accounts = accounts ?? {};
   final _ctrl = StreamController<String?>.broadcast();
+  final _recovery = StreamController<void>.broadcast();
+  final Map<String, String> accounts;
+  final bool requireEmailConfirm;
   String? _uid;
-  String? lastOtpEmail;
-  int otpRequests = 0;
+  String? lastSignInEmail;
+  String? lastResetEmail;
+  int signInAttempts = 0;
+  int googleSignIns = 0;
 
   @override
   String? get currentUserId => _uid;
   @override
   Stream<String?> userIdChanges() => _ctrl.stream;
-
   @override
-  Future<void> sendEmailOtp(String email) async {
-    otpRequests++;
-    lastOtpEmail = email;
+  Stream<void> passwordRecoveryEvents() => _recovery.stream;
+
+  void _signIn() {
+    _uid = 'user-1';
+    _ctrl.add(_uid);
+  }
+
+  /// Simulates the student opening a reset link from their email.
+  void openRecoveryLink() {
+    _signIn();
+    _recovery.add(null);
   }
 
   @override
-  Future<void> verifyEmailOtp({required String email, required String code}) async {
-    if (code != '123456')
-      throw const AppException('That code is incorrect or has expired. Please try again.');
-    _uid = 'user-1';
-    _ctrl.add(_uid);
+  Future<void> signInWithPassword({required String email, required String password}) async {
+    signInAttempts++;
+    lastSignInEmail = email;
+    if (accounts[email] != password) throw const AppException('Incorrect email or password.');
+    _signIn();
+  }
+
+  @override
+  Future<bool> signUp({required String email, required String password}) async {
+    if (accounts.containsKey(email)) {
+      throw const AppException('An account with this email already exists. Sign in instead.');
+    }
+    accounts[email] = password;
+    if (requireEmailConfirm) return true;
+    _signIn();
+    return false;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async => lastResetEmail = email;
+
+  @override
+  Future<void> updatePassword(String password) async {
+    if (lastResetEmail != null) accounts[lastResetEmail!] = password;
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    googleSignIns++;
+    _signIn();
   }
 
   @override

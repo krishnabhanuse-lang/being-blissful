@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
-import '../../features/auth/presentation/screens/otp_screen.dart';
+import '../../features/auth/presentation/screens/password_screens.dart';
+import '../../features/auth/presentation/screens/sign_up_screen.dart';
 import '../../features/auth/presentation/screens/status_screens.dart';
 import '../../features/courses/presentation/course_detail_screen.dart';
 import '../../features/courses/presentation/courses_screen.dart';
+import '../../features/courses/presentation/guest_courses_screen.dart';
 import '../../features/courses/presentation/lesson_screen.dart';
 import '../../features/enrollment/presentation/purchase_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
@@ -51,13 +53,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: Routes.login,
         builder: (_, __) => const LoginScreen(),
         routes: [
+          GoRoute(path: 'sign-up', builder: (_, __) => const SignUpScreen()),
           GoRoute(
-            path: 'otp',
-            builder: (_, s) => OtpScreen(email: s.extra as String? ?? ''),
-            redirect: (_, s) => s.extra is String ? null : Routes.login,
+            path: 'forgot-password',
+            builder: (_, s) => ForgotPasswordScreen(initialEmail: s.extra as String? ?? ''),
           ),
         ],
       ),
+      GoRoute(
+        path: Routes.guest,
+        builder: (_, __) => const GuestCoursesScreen(),
+        routes: [
+          GoRoute(
+            path: ':courseId',
+            builder: (_, s) => CourseDetailScreen(courseId: s.pathParameters['courseId']!, guest: true),
+          ),
+        ],
+      ),
+      GoRoute(path: Routes.newPassword, builder: (_, __) => const NewPasswordScreen()),
       GoRoute(path: Routes.register, builder: (_, __) => const RegisterScreen()),
       GoRoute(
         path: Routes.accountProblem,

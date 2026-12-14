@@ -1,46 +1,53 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/errors/app_exception.dart';
 import '../../activity/activity_repository.dart';
 import '../domain/email_address.dart';
 import 'auth_providers.dart';
 
-/// Email OTP login / sign-up. State holds the last error (if any) while idle.
-class AuthController extends AutoDisposeAsyncNotifier<void> {
+/// Email + password and Google sign-in. Each screen keeps its own busy/error state;
+/// these methods throw [AppException] with a friendly message on failure.
+class AuthController extends Notifier<void> {
   @override
-  Future<void> build() async {}
+  void build() {}
 
-  /// Returns the normalised email on success so the UI can move to the code screen.
-  Future<String?> sendOtp(String rawEmail) async {
-    final email = EmailAddress.normalize(rawEmail);
-    if (!EmailAddress.isValid(email)) {
-      state = AsyncError(const AppException('Enter a valid email address'), StackTrace.current);
-      return null;
-    }
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() => ref.read(authRepositoryProvider).sendEmailOtp(email));
-    return state.hasError ? null : email;
+  Future<void> signIn(String rawEmail, String password) async {
+    await ref
+        .read(authRepositoryProvider)
+        .signInWithPassword(email: EmailAddress.normalize(rawEmail), password: password);
+    _afterSignIn();
   }
 
-  Future<bool> verifyOtp(String email, String code) async {
-    if (!EmailAddress.isValidCode(code)) {
-      state = AsyncError(const AppException('Enter the code from the email'), StackTrace.current);
-      return false;
-    }
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() => ref.read(authRepositoryProvider).verifyEmailOtp(email: email, code: code));
-    if (!state.hasError) {
-      ref.read(activityRepositoryProvider).log('login');
-      ref.invalidate(myProfileProvider);
-    }
-    return !state.hasError;
+  /// Returns true when the student must confirm their email first.
+  Future<bool> signUp(String rawEmail, String password) async {
+    final needsConfirm = await ref
+        .read(authRepositoryProvider)
+        .signUp(email: EmailAddress.normalize(rawEmail), password: password);
+    if (!needsConfirm) _afterSignIn();
+    return needsConfirm;
+  }
+
+  Future<void> sendPasswordReset(String rawEmail) =>
+      ref.read(authRepositoryProvider).sendPasswordReset(EmailAddress.normalize(rawEmail));
+
+  Future<void> setNewPassword(String password) async {
+    await ref.read(authRepositoryProvider).updatePassword(password);
+    ref.read(passwordRecoveryProvider.notifier).done();
+    _afterSignIn();
+  }
+
+  Future<void> signInWithGoogle() => ref.read(authRepositoryProvider).signInWithGoogle();
+
+  void _afterSignIn() {
+    ref.read(guestModeProvider.notifier).exit();
+    ref.read(activityRepositoryProvider).log('login');
+    ref.invalidate(myProfileProvider);
   }
 
   Future<void> signOut() async {
     await ref.read(activityRepositoryProvider).log('logout');
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() => ref.read(authRepositoryProvider).signOut());
+    ref.read(passwordRecoveryProvider.notifier).done();
+    await ref.read(authRepositoryProvider).signOut();
   }
 }
 
-final authControllerProvider = AutoDisposeAsyncNotifierProvider<AuthController, void>(AuthController.new);
+final authControllerProvider = NotifierProvider<AuthController, void>(AuthController.new);

@@ -27,13 +27,40 @@ final myProfileProvider = FutureProvider<Profile?>((ref) async {
   return ref.watch(profileRepositoryProvider).fetchMyProfile();
 });
 
-enum AuthStatus { loading, signedOut, needsRegistration, blocked, ready, error }
+/// True after the student opened a password-reset link, until they save a new password.
+class PasswordRecovery extends Notifier<bool> {
+  @override
+  bool build() {
+    final sub = ref.watch(authRepositoryProvider).passwordRecoveryEvents().listen((_) => state = true);
+    ref.onDispose(sub.cancel);
+    return false;
+  }
+
+  void done() => state = false;
+}
+
+/// True after a signed-out visitor taps "Skip" to browse courses as a guest.
+class GuestMode extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void enter() => state = true;
+  void exit() => state = false;
+}
+
+final guestModeProvider = NotifierProvider<GuestMode, bool>(GuestMode.new);
+
+final passwordRecoveryProvider = NotifierProvider<PasswordRecovery, bool>(PasswordRecovery.new);
+
+enum AuthStatus { loading, signedOut, guest, recoveringPassword, needsRegistration, blocked, ready, error }
 
 /// Single source of truth for where the user is allowed to be.
 final authStatusProvider = Provider<AuthStatus>((ref) {
+  // Watched first so the reset-link event is never missed while signed out.
+  final recovering = ref.watch(passwordRecoveryProvider);
   final uid = ref.watch(authUserIdProvider);
   if (uid.isLoading && !uid.hasValue) return AuthStatus.loading;
-  if (uid.valueOrNull == null) return AuthStatus.signedOut;
+  if (uid.valueOrNull == null) return ref.watch(guestModeProvider) ? AuthStatus.guest : AuthStatus.signedOut;
+  if (recovering) return AuthStatus.recoveringPassword;
   final profile = ref.watch(myProfileProvider);
   return profile.when(
     loading: () => AuthStatus.loading,

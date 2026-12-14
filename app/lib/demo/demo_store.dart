@@ -18,7 +18,6 @@ class DemoStore {
     _seed();
   }
 
-  static const demoOtp = '123456';
   static const sampleVimeoId = '76979871'; // Vimeo's public sample video
 
   String? uid;
@@ -186,21 +185,42 @@ class DemoAuthRepository implements AuthRepository {
   Stream<String?> userIdChanges() => s.authChanges.stream;
 
   @override
-  Future<void> sendEmailOtp(String email) async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    s.profile ??= Profile(id: 'demo-user', fullName: '', email: email);
-  }
+  Stream<void> passwordRecoveryEvents() => const Stream.empty();
 
-  @override
-  Future<void> verifyEmailOtp({required String email, required String code}) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (code != DemoStore.demoOtp) throw const AppException('Demo: use the code 123456.');
+  void _signInAs(String email) {
+    s.profile ??= Profile(id: 'demo-user', fullName: '', email: email);
     s.uid = 'demo-user';
     if (s.notifications.isEmpty) {
       s.notify('announcement', 'Welcome to BEING BLISSFUL™', 'This is a demo with sample content.');
       s.notify('workshop', 'Live Q&A tomorrow', 'Join the community call at 7:00 PM.');
     }
     s.authChanges.add(s.uid);
+  }
+
+  /// Demo: any email with any password signs in.
+  @override
+  Future<void> signInWithPassword({required String email, required String password}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    _signInAs(email);
+  }
+
+  @override
+  Future<bool> signUp({required String email, required String password}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    _signInAs(email);
+    return false;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) => Future<void>.delayed(const Duration(milliseconds: 400));
+
+  @override
+  Future<void> updatePassword(String password) async {}
+
+  @override
+  Future<void> signInWithGoogle() async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    _signInAs('demo.student@gmail.com');
   }
 
   @override
