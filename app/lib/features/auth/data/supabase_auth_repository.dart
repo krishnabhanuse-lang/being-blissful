@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/errors/app_exception.dart';
@@ -7,7 +8,14 @@ class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client);
   final SupabaseClient _client;
 
+  /// Deep link that brings the student back into the app from email links and Google.
+  /// Add it in Supabase → Authentication → URL Configuration → Redirect URLs.
+  static const appRedirect = 'beingblissful://login-callback';
+
   GoTrueClient get _auth => _client.auth;
+
+  /// On the web build there is no custom scheme; Supabase returns to the page itself.
+  String? get _redirect => kIsWeb ? null : appRedirect;
 
   @override
   Stream<String?> userIdChanges() => _auth.onAuthStateChange.map((s) => s.session?.user.id).distinct();
@@ -16,31 +24,46 @@ class SupabaseAuthRepository implements AuthRepository {
   String? get currentUserId => _auth.currentUser?.id;
 
   @override
-  Future<void> sendEmailOtp(String email) async {
+  Stream<void> passwordRecoveryEvents() =>
+      _auth.onAuthStateChange.where((s) => s.event == AuthChangeEvent.passwordRecovery);
+
+  Future<T> _guard<T>(Future<T> Function() run) async {
     try {
-      // No redirect URL: the email template shows the code ({{ .Token }}), the app verifies it.
-      await _auth.signInWithOtp(email: email, shouldCreateUser: true);
+      return await run();
     } catch (e) {
       throw AppException.from(e);
     }
   }
 
   @override
-  Future<void> verifyEmailOtp({required String email, required String code}) async {
-    try {
-      final res = await _auth.verifyOTP(email: email, token: code, type: OtpType.email);
-      if (res.session == null) throw const AppException('Verification failed. Please try again.');
-    } catch (e) {
-      throw AppException.from(e);
-    }
-  }
+  Future<void> signInWithPassword({required String email, required String password}) =>
+      _guard(() => _auth.signInWithPassword(email: email, password: password));
 
   @override
-  Future<void> signOut() async {
-    try {
-      await _auth.signOut();
-    } catch (e) {
-      throw AppException.from(e);
-    }
-  }
+  Future<bool> signUp({required String email, required String password}) => _guard(() async {
+        final res = await _auth.signUp(email: email, password: password, emailRedirectTo: _redirect);
+        // With "Confirm email" on, Supabase returns no session until the link is opened.
+        return res.session == null;
+      });
+
+  @override
+  Future<void> sendPasswordReset(String email) =>
+      _guard(() => _auth.resetPasswordForEmail(email, redirectTo: _redirect));
+
+  @override
+  Future<void> updatePassword(String password) =>
+      _guard(() => _auth.updateUser(UserAttributes(password: password)));
+
+  @override
+  Future<void> signInWithGoogle() => _guard(() async {
+        final opened = await _auth.signInWithOAuth(
+          OAuthProvider.google,
+          redirectTo: _redirect,
+          authScreenLaunchMode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+        );
+        if (!opened) throw const AppException('Could not open Google sign-in. Please try again.');
+      });
+
+  @override
+  Future<void> signOut() => _guard(() => _auth.signOut());
 }

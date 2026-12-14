@@ -1,4 +1,4 @@
-/// Email validation / normalisation for login and registration.
+/// Email / password validation and normalisation for sign-in and sign-up.
 abstract final class EmailAddress {
   static final _re = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
 
@@ -12,7 +12,23 @@ abstract final class EmailAddress {
     if (v.isEmpty) return 'Enter your email address';
     return isValid(v) ? null : 'Enter a valid email address';
   }
+}
 
-  /// Email OTP codes are 6–10 digits depending on the Supabase setting (default 6).
-  static bool isValidCode(String code) => RegExp(r'^\d{6,10}$').hasMatch(code);
+abstract final class Password {
+  static const minLength = 8;
+
+  /// Sign-in: any non-empty password (the server decides).
+  static String? validateExisting(String? input) =>
+      (input ?? '').isEmpty ? 'Enter your password' : null;
+
+  /// Sign-up / new password.
+  static String? validateNew(String? input) {
+    final v = input ?? '';
+    if (v.isEmpty) return 'Choose a password';
+    if (v.length < minLength) return 'Use at least $minLength characters';
+    if (!RegExp(r'[A-Za-z]').hasMatch(v) || !RegExp(r'\d').hasMatch(v)) {
+      return 'Use both letters and numbers';
+    }
+    return null;
+  }
 }

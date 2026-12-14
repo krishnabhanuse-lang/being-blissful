@@ -44,9 +44,16 @@ insert into public.workshops (id, title, starts_at, ends_at, access, course_id, 
 select test.ok((select phone from public.profiles where id = :A) = '+919876500001', 'profile auto-created with +91 phone');
 select test.ok((select course_id from public.lessons where id = 'f0000000-0000-0000-0000-000000000001') = 'c0000000-0000-0000-0000-000000000001', 'lesson.course_id derived from topic');
 
--- ── anon gets nothing ──
+-- ── anon (guest after "Skip"): published catalogue outline only ──
 set role anon; select test.as_user(null);
-select test.throws('select * from public.courses', 'permission denied', 'anon cannot read courses');
+select test.ok((select count(*) from public.courses) = (select count(*) from public.courses where is_published), 'guest sees only published courses');
+select test.ok((select count(*) from public.lessons) = 2, 'guest sees the published course outline');
+select test.throws('select created_at from public.courses', 'permission denied', 'guest reads only catalogue columns');
+select test.throws('select vimeo_video_id from public.lessons', 'permission denied', 'guest cannot read vimeo ids');
+select test.throws('select * from public.lesson_resources', 'permission denied', 'guest cannot read lesson resources');
+select test.throws('select * from public.enrollments', 'permission denied', 'guest cannot read enrollments');
+select test.throws('select * from public.profiles', 'permission denied', 'guest cannot read profiles');
+select test.throws($$select * from public.get_lesson_playback('f0000000-0000-0000-0000-000000000001')$$, 'permission denied', 'guest cannot get playback');
 reset role;
 
 -- ── Student A, not enrolled ──

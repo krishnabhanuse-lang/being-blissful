@@ -16,10 +16,14 @@ import '../../checkout/presentation/cart_button.dart';
 import '../../checkout/presentation/checkout_providers.dart';
 import '../domain/course_models.dart';
 import 'courses_providers.dart';
+import 'guest_courses_screen.dart';
 
 class CourseDetailScreen extends ConsumerStatefulWidget {
-  const CourseDetailScreen({super.key, required this.courseId});
+  const CourseDetailScreen({super.key, required this.courseId, this.guest = false});
   final String courseId;
+
+  /// Browsing without an account: no cart, no lessons; actions ask to sign in.
+  final bool guest;
 
   @override
   ConsumerState<CourseDetailScreen> createState() => _CourseDetailScreenState();
@@ -29,6 +33,10 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   bool _busy = false;
 
   void _openLesson(CourseDetail d, LessonItem l) {
+    if (widget.guest) {
+      showSignInPrompt(context, ref, reason: 'Sign in to watch lessons.');
+      return;
+    }
     if (!d.canOpen(l)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: const Text('This lesson is locked. Buy the course to continue.'),
@@ -75,7 +83,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   Widget build(BuildContext context) {
     final detail = ref.watch(courseDetailProvider(widget.courseId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Course'), actions: const [CartButton()]),
+      appBar: AppBar(title: const Text('Course'), actions: [if (!widget.guest) const CartButton()]),
       body: AsyncValueView<CourseDetail>(
         value: detail,
         onRetry: () => ref.invalidate(courseDetailProvider(widget.courseId)),
@@ -96,7 +104,11 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                   Text('${d.modules.length} modules · ${d.orderedLessons.length} lessons',
                       style: const TextStyle(color: AppColors.mistGrey)),
                   const SizedBox(height: 16),
-                  _AccessPanel(detail: d, busy: _busy, onStart: () => _start(d), onBuyNow: () => _buyNow(d.course.id)),
+                  if (widget.guest)
+                    GuestAccessPanel(course: d.course)
+                  else
+                    _AccessPanel(
+                        detail: d, busy: _busy, onStart: () => _start(d), onBuyNow: () => _buyNow(d.course.id)),
                   if (d.course.description != null) ...[
                     const SizedBox(height: 20),
                     Text('About this course', style: Theme.of(context).textTheme.titleMedium),

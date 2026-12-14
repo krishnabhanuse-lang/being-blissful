@@ -12,6 +12,11 @@ class SupabaseCoursesRepository implements CoursesRepository {
 
   String get _uid => _db.auth.currentUser!.id;
 
+  /// Guests (signed out, browsing after "Skip") only see the public catalogue.
+  bool get _isGuest => _db.auth.currentUser == null;
+  Future<List<dynamic>> _mine(Future<dynamic> Function() query) async =>
+      _isGuest ? const [] : (await query()) as List<dynamic>;
+
   Future<T> _guard<T>(Future<T> Function() f) async {
     try {
       return await f();
@@ -29,9 +34,9 @@ class SupabaseCoursesRepository implements CoursesRepository {
                   'payment_instructions, access_days')
               .eq('is_published', true)
               .order('sort_order'),
-          _db.from('enrollments').select('course_id, status, expires_at').eq('user_id', _uid),
-          _db.rpc('get_my_course_progress'),
-          _db.from('saved_courses').select('course_id').eq('user_id', _uid),
+          _mine(() => _db.from('enrollments').select('course_id, status, expires_at').eq('user_id', _uid)),
+          _mine(() => _db.rpc('get_my_course_progress')),
+          _mine(() => _db.from('saved_courses').select('course_id').eq('user_id', _uid)),
           // Lesson counts for courses the student is not enrolled in
           _db.from('lessons').select('course_id').eq('is_published', true),
         ]);
@@ -89,11 +94,11 @@ class SupabaseCoursesRepository implements CoursesRepository {
                   'lessons(id, title, description, duration_seconds, is_preview, sort_order, is_published))')
               .eq('course_id', courseId)
               .eq('is_published', true),
-          _db
+          _mine(() => _db
               .from('lesson_progress')
               .select('lesson_id, completed')
               .eq('course_id', courseId)
-              .eq('user_id', _uid),
+              .eq('user_id', _uid)),
         ]);
         final done = {
           for (final p in r[1] as List)

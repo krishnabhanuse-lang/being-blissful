@@ -11,11 +11,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Banner), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('emailField')), 'demo@example.com');
-    await tester.tap(find.byKey(const Key('requestOtp')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('otpField')), '123456');
-    await tester.tap(find.byKey(const Key('verifyOtp')));
+    await tester.enterText(find.byKey(const Key('email-input')), 'demo@example.com');
+    await tester.enterText(find.byKey(const Key('password-input')), 'demo1234');
+    await tester.tap(find.byKey(const Key('signInButton')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('nameField')), 'Demo Student');
     await tester.tap(find.byKey(const Key('saveProfile')));

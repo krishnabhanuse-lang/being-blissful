@@ -11,7 +11,7 @@ Supabase → **SQL Editor** → New query → paste **`supabase/UPDATE_2026-12-0
 
 ## 2. Make yourself an admin (once)
 
-### Email login (no SMS needed)
+### Email + password
 1. Supabase → **Authentication → Users → Add user → Create new user**: enter your email and a strong password,
    and tick **Auto Confirm User**.
 2. SQL Editor:
@@ -19,17 +19,7 @@ Supabase → **SQL Editor** → New query → paste **`supabase/UPDATE_2026-12-0
 insert into public.admin_users (user_id, role)
 select id, 'super_admin' from public.profiles where email = 'you@example.com';
 ```
-3. On the admin site, choose **Email** and sign in.
-
-### Or mobile OTP (needs an SMS provider, or a Supabase test number)
-
-1. Sign in to the **app** once with your mobile number, so your account exists.
-2. In the SQL Editor run, with your own number:
-
-```sql
-insert into public.admin_users (user_id, role)
-select id, 'super_admin' from public.profiles where phone = '+91XXXXXXXXXX';
-```
+3. On the admin site, sign in with that email and password.
 
 To add more staff later, repeat with `'admin'` (full access) or `'moderator'` as the role.
 
@@ -60,7 +50,7 @@ Environment variables are not needed because `admin/.env.production` already hol
 ## 4. Supabase settings to check
 - **Authentication → Sign In / Providers → Phone**: enabled with your SMS provider (same as the app).
 - **Authentication → URL Configuration → Site URL**: `https://app.beingblissful.co.in`.
-  (Phone OTP needs no redirect URL, but this keeps emails and links correct.)
+  (This keeps emails and links correct.)
 
 ## 5. Vimeo
 Your Vimeo videos should allow embedding on **app.beingblissful.co.in** (Vimeo → video → Privacy → Embed →

@@ -8,20 +8,8 @@ It is safe to run twice. (New projects: `ALL_IN_ONE_SETUP.sql` already includes 
 
 It adds: student settings, the cart, Razorpay orders, and the `activity_log` that the admin panel's **Student activity** page reads.
 
-## 2. Turn on email login with a code
-1. Supabase → **Authentication → Sign In / Providers → Email**: turn **Enable Email provider** on. Keep "Confirm email" on.
-   Set **Email OTP length** to 6 (the app accepts 6 to 10 digits).
-2. Supabase → **Authentication → Email Templates → Magic Link**: the email must contain the code.
-   Replace the body with, for example:
-   ```html
-   <h2>Your BEING BLISSFUL™ login code</h2>
-   <p>Enter this code in the app: <strong style="font-size:24px">{{ .Token }}</strong></p>
-   <p>It expires in 1 hour. If you didn't ask for it, ignore this email.</p>
-   ```
-   Do the same in the **Confirm signup** template (first-time sign-ups get that one).
-3. **Strongly recommended:** Supabase's built-in mailer only sends a few emails per hour. Go to
-   **Authentication → Emails → SMTP Settings** and connect your own sender (Zoho Mail, Gmail Workspace,
-   Brevo, Amazon SES, Resend…). Use a sender like `no-reply@beingblissful.co.in`.
+## 2. Email + password and Google sign-in
+See `docs/LOGIN-SETUP.md` (replaces the old "email code" setup).
 
 ## 3. Put the Razorpay keys in Supabase (never in the app, GitHub or chat)
 Razorpay Dashboard → **Account & Settings → API Keys** gives a **Key ID** (`rzp_live_…` or `rzp_test_…`) and a **Key Secret**.
