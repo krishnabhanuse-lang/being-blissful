@@ -20,6 +20,9 @@ import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/profile/presentation/register_screen.dart';
 import '../../features/shell/presentation/main_shell.dart';
 import '../../features/shell/presentation/tab_placeholder.dart';
+import '../../features/vision_board/presentation/board_maker_screen.dart';
+import '../../features/vision_board/presentation/board_view_screen.dart';
+import '../../features/vision_board/presentation/vision_boards_screen.dart';
 import 'auth_redirect.dart';
 import 'routes.dart';
 
@@ -80,6 +83,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.cart, builder: (_, __) => const CartScreen()),
       GoRoute(path: Routes.orders, builder: (_, __) => const OrdersScreen()),
       GoRoute(path: Routes.notifications, builder: (_, __) => const NotificationsScreen()),
+      GoRoute(
+        path: Routes.visionBoards,
+        builder: (_, __) => const VisionBoardsScreen(),
+        routes: [
+          GoRoute(path: 'new', builder: (_, __) => const BoardMakerScreen()),
+          GoRoute(
+            path: ':boardId',
+            builder: (_, s) => BoardViewScreen(boardId: s.pathParameters['boardId']!),
+            routes: [
+              GoRoute(path: 'edit', builder: (_, s) => BoardMakerScreen(boardId: s.pathParameters['boardId']!)),
+            ],
+          ),
+        ],
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => MainShell(navigationShell: shell),
         branches: [

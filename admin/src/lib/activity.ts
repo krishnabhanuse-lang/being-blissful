@@ -23,12 +23,15 @@ export const EVENT_LABELS: Record<string, string> = {
   posted: "Posted in community",
   commented: "Commented",
   joined_workshop: "Joined workshop",
+  vision_board_created: "Made a vision board",
+  vision_board_downloaded: "Downloaded vision board",
+  vision_board_deleted: "Deleted vision board",
 };
 
 export const eventLabel = (e: string) => EVENT_LABELS[e] ?? e.replace(/_/g, " ");
 
 export const eventTone = (e: string): "gold" | "green" | "red" | "grey" =>
-  ["payment_succeeded", "enrolled", "lesson_completed", "signed_up"].includes(e) ? "green"
+  ["payment_succeeded", "enrolled", "lesson_completed", "signed_up", "vision_board_created"].includes(e) ? "green"
   : ["payment_failed", "checkout_failed"].includes(e) ? "red"
   : ["added_to_cart", "checkout_started", "payment_submitted"].includes(e) ? "gold" : "grey";
 
@@ -43,6 +46,7 @@ export function metaText(a: Activity): string {
   if (typeof m.query === "string") parts.push(`“${m.query}”`);
   if (typeof m.reason === "string") parts.push(m.reason);
   if (typeof m.source === "string") parts.push(`via ${m.source}`);
+  if (typeof m.format === "string") parts.push(m.format);
   if (typeof m.payment_id === "string") parts.push(m.payment_id);
   return parts.join(" · ");
 }

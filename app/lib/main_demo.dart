@@ -11,6 +11,8 @@ import 'features/courses/presentation/courses_providers.dart';
 import 'features/enrollment/presentation/purchase_providers.dart';
 import 'features/home/presentation/home_providers.dart';
 import 'features/notifications/presentation/notifications_providers.dart';
+import 'features/vision_board/data/in_memory_vision_board_repository.dart';
+import 'features/vision_board/presentation/vision_board_providers.dart';
 
 /// Demo build: `flutter build apk -t lib/main_demo.dart`.
 /// Uses sample data in memory instead of Supabase.
@@ -36,6 +38,7 @@ Widget buildDemoApp() {
       container.invalidate(myPurchaseRequestsProvider);
       container.invalidate(courseDetailProvider);
     })),
+    visionBoardRepositoryProvider.overrideWithValue(InMemoryVisionBoardRepository()),
     activityRepositoryProvider.overrideWithValue(const NoopActivityRepository()),
     cartRepositoryProvider.overrideWithValue(cart),
     paymentGatewayProvider.overrideWithValue(SimulatedPaymentGateway(delay: const Duration(seconds: 2))),
