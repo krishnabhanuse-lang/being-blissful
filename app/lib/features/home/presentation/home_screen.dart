@@ -12,6 +12,7 @@ import '../../notifications/presentation/notification_bell.dart';
 import '../../notifications/presentation/notifications_providers.dart';
 import '../../shell/presentation/profile_action.dart';
 import '../domain/home_models.dart';
+import '../../vision_board/presentation/vision_boards_screen.dart';
 import 'home_providers.dart';
 import 'widgets/home_sections.dart';
 
@@ -60,6 +61,8 @@ class HomeScreen extends ConsumerWidget {
                       style: TextStyle(color: AppColors.mistGrey, fontSize: 13)),
                 ]),
               ),
+
+              VisionBoardHomeCard(now: now),
 
               if (d.continueLearning != null) ...[
                 const SectionHeader(title: 'Continue learning'),

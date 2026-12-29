@@ -261,6 +261,54 @@ select test.ok((select status from public.admin_list_orders() limit 1) = 'paid',
 select test.ok((public.admin_dashboard_stats() ->> 'online_orders_30d')::int = 1, 'dashboard counts online orders');
 reset role;
 
+-- ── Vision boards (migration 11) ──
+\set PC '''c0000000-0000-0000-0000-000000000002'''
+set role authenticated; select test.as_user(:A);
+insert into public.vision_boards (theme_name, start_date, deadline) values ('My Year', '2027-01-01', '2027-12-31') returning id as vb \gset
+insert into public.vision_boards (theme_name, start_date, deadline) values ('Second', '2027-01-01', '2027-12-31');
+select test.ok((select count(*) from public.vision_boards) = 2, 'free version: student makes several boards');
+select test.ok((public.get_vision_board_access() ->> 'unlocked')::boolean, 'free version: downloads open');
+update public.vision_boards set is_complete = true where id = :'vb';
+select test.throws($$insert into public.vision_boards (theme_name, start_date, deadline) values ('X', '2027-02-01', '2027-01-01')$$, 'check', 'deadline cannot be before start');
+select test.throws($$insert into public.vision_boards (user_id, theme_name, start_date, deadline) values ('bbbbbbbb-0000-0000-0000-000000000002', 'X', '2027-01-01', '2027-02-01')$$, 'permission denied', 'cannot create a board for someone else');
+select test.throws($$select public.admin_set_vision_board_access(false, null)$$, 'not authorized', 'student cannot change the paid setting');
+select test.throws($$select public.admin_vision_board_overview()$$, 'not authorized', 'student cannot read board totals');
+select test.throws($$select * from public.vision_board_settings$$, 'permission denied', 'settings table is private');
+insert into storage.objects (bucket_id, name) values ('vision-board-photos', 'aaaaaaaa-0000-0000-0000-000000000001/me.jpeg');
+select test.throws($$insert into storage.objects (bucket_id, name) values ('vision-board-photos', 'bbbbbbbb-0000-0000-0000-000000000002/x.jpeg')$$, 'row-level security', 'cannot add photos to another folder');
+select public.log_activity('vision_board_downloaded', 'vision_board', :'vb', '{"format":"pdf"}');
+reset role;
+select test.ok((select count(*) from public.activity_log where user_id = :A and event in ('vision_board_created', 'vision_board_downloaded')) = 2, 'board creation and download tracked');
+set role authenticated; select test.as_user(:ADM);
+select test.ok((select count(*) from public.vision_boards) = 0, 'admin cannot read private boards');
+select test.ok((select count(*) from storage.objects where bucket_id = 'vision-board-photos') = 0, 'admin cannot read private board photos');
+select test.throws($$select public.admin_set_vision_board_access(true, 'c0000000-0000-0000-0000-000000000003')$$, 'published course with a price', 'a free course cannot sell the maker');
+select public.admin_set_vision_board_access(true, :PC, 1);
+select test.ok((public.admin_vision_board_overview() ->> 'charging')::boolean, 'admin switches on the paid version');
+select test.ok((public.admin_vision_board_overview() ->> 'boards')::int = 1, 'admin sees board totals');
+reset role;
+set role authenticated; select test.as_user(:B);
+select test.ok((select count(*) from public.vision_boards) = 0, 'boards are private');
+select test.ok(not (public.get_vision_board_access() ->> 'unlocked')::boolean and (public.get_vision_board_access() ->> 'price_inr')::numeric = 1999, 'paid version: locked, with price');
+insert into public.vision_boards (theme_name, start_date, deadline) values ('B1', '2027-01-01', '2027-12-31');
+select test.throws($$insert into public.vision_boards (theme_name, start_date, deadline) values ('B2', '2027-01-01', '2027-12-31')$$, 'row-level security', 'paid version: free plan stops at one board');
+reset role;
+set role authenticated; select test.as_user(:E);
+select test.ok((public.get_vision_board_access() ->> 'unlocked')::boolean, 'buyer of the unlock course has the full version');
+insert into public.vision_boards (theme_name, start_date, deadline) values ('E1', '2027-01-01', '2027-12-31');
+insert into public.vision_boards (theme_name, start_date, deadline) values ('E2', '2027-01-01', '2027-12-31');
+select test.ok((select count(*) from public.vision_boards) = 2, 'buyer makes more boards');
+reset role;
+update public.courses set is_published = false where id = :PC;
+set role authenticated; select test.as_user(:B);
+select test.ok((public.get_vision_board_access() ->> 'unlocked')::boolean, 'no lock when the unlock course cannot be bought');
+reset role;
+update public.courses set is_published = true where id = :PC;
+set role anon; select test.as_user(null);
+select test.throws($$select * from public.vision_boards$$, 'permission denied', 'guests cannot read boards');
+select test.throws($$select public.get_vision_board_access()$$, 'permission denied', 'guests cannot check access');
+reset role;
+
 \set QUIET 0
 select n, case when passed then 'PASS' else 'FAIL' end as result, label, detail from test.results order by n;
 select count(*) filter (where passed) as passed, count(*) filter (where not passed) as failed from test.results;

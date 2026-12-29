@@ -21,6 +21,8 @@ import 'package:being_blissful/features/activity/activity_repository.dart';
 import 'package:being_blissful/features/checkout/data/simulated_checkout.dart';
 import 'package:being_blissful/features/checkout/domain/checkout.dart';
 import 'package:being_blissful/features/checkout/presentation/checkout_providers.dart';
+import 'package:being_blissful/features/vision_board/data/in_memory_vision_board_repository.dart';
+import 'package:being_blissful/features/vision_board/presentation/vision_board_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -311,8 +313,10 @@ List<Override> fakeOverrides(FakeAuthRepository auth, FakeProfileRepository prof
         FakePurchaseRepository? purchases,
         InMemoryCartRepository? cart,
         CheckoutRepository? checkout,
-        PaymentGateway? gateway}) =>
+        PaymentGateway? gateway,
+        InMemoryVisionBoardRepository? boards}) =>
     [
+      visionBoardRepositoryProvider.overrideWithValue(boards ?? InMemoryVisionBoardRepository()),
       activityRepositoryProvider.overrideWithValue(const NoopActivityRepository()),
       cartRepositoryProvider.overrideWithValue(cart ?? InMemoryCartRepository()),
       if (checkout != null) checkoutRepositoryProvider.overrideWithValue(checkout),
